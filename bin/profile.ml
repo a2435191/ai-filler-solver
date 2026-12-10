@@ -176,14 +176,21 @@ module Workload (M : Board.S) = struct
 
   (** Run [kind] over the boards, round-robin, until [seconds] of CPU time *)
   let run ~kind ~depth ~seconds =
-    let deadline = Sys.time () +. seconds in
     let i = ref 0 in
-    while Sys.time () < deadline do
+    let elapsed = ref 0. in
+    while !elapsed < seconds do
       let b = boards.(!i mod Array.length boards) in
-      incr i;
-      match kind with `Minimax -> minimax ~depth b | `Playout -> playout b
+      let fn =
+        match kind with `Minimax -> minimax ~depth | `Playout -> playout
+      in
+      let t0 = Sys.time () in
+      fn b;
+      let t1 = Sys.time () in
+
+      elapsed := !elapsed +. (t1 -. t0);
+      incr i
     done;
-    !i
+    (!i, !elapsed)
 end
 
 (* ------------------------------------------------------------------------ *)
@@ -200,7 +207,8 @@ let () =
   and lines = ref false
   and recursion = ref false
   and mark_inlined = ref false
-  and out = ref "profile.folded" in
+  and out = ref "profile.folded"
+  and time_only = ref false in
   Arg.parse
     [
       ( "-workload",
@@ -220,6 +228,10 @@ let () =
       ( "-keep-recursion",
         Arg.Set recursion,
         " keep one frame per recursion level (default: merge them)" );
+      ( "-time-only",
+        Arg.Set time_only,
+        "Don't run the sampler, just compute the total CPU time and time/iter"
+      );
       ("-o", Arg.Set_string out, "FILE  output (default profile.folded)");
     ]
     (fun s ->
@@ -231,11 +243,25 @@ let () =
               s)))
     ("profile.exe [options]\n\nProfiles " ^ impl_name ^ ".\n\nOptions:");
   Random.init 0xF1A3E;
-  start_sampling ~interval:!interval;
-  let iterations = W.run ~kind:!kind ~depth:!depth ~seconds:!seconds in
-  stop_sampling ();
-  write_folded ~lines:!lines ~mark_inlined:!mark_inlined ~recursion:!recursion
-    !out;
-  Printf.printf "%s: %d %s runs, %d samples -> %s\n" impl_name iterations
-    (match !kind with `Minimax -> "minimax" | `Playout -> "playout")
-    !n_samples !out
+  if not !time_only then start_sampling ~interval:!interval;
+  let iterations, cpu_time =
+    W.run ~kind:!kind ~depth:!depth ~seconds:!seconds
+  in
+  if not !time_only then (
+    stop_sampling ();
+    write_folded ~lines:!lines ~mark_inlined:!mark_inlined ~recursion:!recursion
+      !out);
+
+  let info =
+    Printf.sprintf "%s: %d %s runs (%.3f s total, %.3f ms per)" impl_name
+      iterations
+      (match !kind with `Minimax -> "minimax" | `Playout -> "playout")
+      cpu_time
+      (1000. *. cpu_time /. float_of_int iterations)
+  in
+  let sampler_info =
+    if !time_only then ""
+    else Printf.sprintf ", %d samples -> %s" !n_samples !out
+  in
+
+  print_endline (info ^ sampler_info)

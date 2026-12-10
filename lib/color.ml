@@ -4,9 +4,21 @@ type t = Red | Green | Yellow | Blue | Purple | Black
 (** 6 *)
 let count = max + 1
 
-let all_enum = List.init count Fun.id
-let all = List.map (Fun.compose Option.get of_enum) all_enum
+let () =
+  assert (count = 6);
+  assert (min = 0);
+  assert (max = 5)
+
+(* *)
+let all_enum = [ 0; 1; 2; 3; 4; 5 ]
+let () = assert (all_enum = List.init count Fun.id)
+
+(* *)
 let of_enum_exc = Fun.compose Option.get of_enum
+
+(* *)
+let all = [ Red; Green; Yellow; Blue; Purple; Black ]
+let () = assert (all = List.map of_enum_exc all_enum) (* same order *)
 
 let to_square = function
   | Red -> "🟥"
