@@ -1,6 +1,8 @@
 open Constants
 
-let win_score = 10000.0
+type score = int
+
+let win_score : score = 10000
 
 (** [heuristic us_score opp_score fuel] evaluates how good/bad a game state with
     [us_score] many tiles controlled by [Us] and [opp_score] many controlled by
@@ -9,22 +11,22 @@ let win_score = 10000.0
     means good for [Us], - means good for [Opp]. This function is used when we
     don't want to go deeper into the search tree, either because we're out of
     [fuel] or because we're in a terminal state (see [Board.is_done]). *)
-let heuristic us opp fuel =
+let heuristic us opp fuel : score =
   assert (us > 0);
   assert (opp > 0);
   assert (us + opp <= total_squares);
 
   match Board.end_state us opp with
-  | Win -> win_score +. float_of_int fuel
-  | Loss -> -.win_score -. float_of_int fuel
-  | Tie -> 0.0
-  | Not_done -> (* this is biased by whose turn it is *) float_of_int (us - opp)
+  | Win -> win_score + fuel
+  | Loss -> -win_score - fuel
+  | Tie -> 0
+  | Not_done -> (* this is biased by whose turn it is *) us - opp
 
 (** [max_of_list ~le lst] computes the maximum element of [lst], where
     comparison [<=] is done by the [le] function ([le x y] returns [true] iff
     [x <= y]). Tiebreaking order is unspecified. Raises for an empty list. *)
 let max_of_list ~le = function
-  | [] -> raise (Invalid_argument "max_of_list got passed an empty list")
+  | [] -> invalid_arg "max_of_list got passed an empty list"
   | h :: t -> List.fold_left (fun acc x -> if le acc x then x else acc) h t
 
 (** [min_of_list ~le lst] is like [max_of_list] but returns the minimum element
@@ -41,18 +43,14 @@ module Make (M : Board.S) = struct
       at most [max_depth] (default: [10]) moves deep. [max_depth] must therefore
       be positive, since we always have to search for at least one move to
       return the best move. *)
-  let minimax ?(max_depth = 10) ?(player = Board.Us) board =
+  let minimax ?(max_depth = 10) ?(player = Board.Us) board : Color.t * score =
     if max_depth <= 0 then
-      raise
-        (Invalid_argument
-           (Printf.sprintf "Expected max_depth > 0, got %d instead" max_depth));
+      invalid_arg
+        (Printf.sprintf "Expected max_depth > 0, got %d instead" max_depth);
 
     (* Returns the best [(color, score)] for player [p] to make, with [fuel] search depth remaining *)
-    let rec go fuel b p : Color.t * float =
+    let rec go fuel b p : Color.t * score =
       assert (fuel >= 1);
-      (* 4 available moves *)
-      let moves = valid_moves b in
-
       (* what we use to evaluate moves *)
       let score_fn b =
         let us_size = region_size b Us in
@@ -66,16 +64,26 @@ module Make (M : Board.S) = struct
           us_score
       in
 
+      let c_us = get_corner b Us and c_opp = get_corner b Opp in
+
       (* Below, we get the move that scores the highest (helps [Us]) if it's our turn, 
-      otherwise the move that scores the lowest (helps [Opp])  *)
-      let moves_and_scores =
-        List.map (fun c -> (c, score_fn (move b c p))) moves
+        otherwise the move that scores the lowest (helps [Opp])  *)
+      let[@inline] opt_score init_score cmp p =
+        (List.fold_left [@unrolled 6])
+          (fun (best_move, best_score) c ->
+            (* 4 valid moves. For efficiency we do this ourselves 
+               instead of calling [valid_moves] in board.ml *)
+            if Color.(equal c c_us || equal c c_opp) then (best_move, best_score)
+            else
+              let score = score_fn (move b c p) in
+              if cmp score best_score then (c, score)
+              else (best_move, best_score))
+          (Color.Red, init_score) Color.all
       in
-      let le (_, score1) (_, score2) = (score1 : float) <= score2 in
 
       match p with
-      | Us -> max_of_list ~le moves_and_scores
-      | Opp -> min_of_list ~le moves_and_scores
+      | Us -> opt_score min_int ( > ) Us
+      | Opp -> opt_score max_int ( < ) Opp
     in
 
     go max_depth board player

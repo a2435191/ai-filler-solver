@@ -4,7 +4,21 @@ type t = Red | Green | Yellow | Blue | Purple | Black
 (** 6 *)
 let count = max + 1
 
-let all = List.init count (fun i -> Option.get (of_enum i))
+let () =
+  assert (count = 6);
+  assert (min = 0);
+  assert (max = 5)
+
+(* *)
+let all_enum = [ 0; 1; 2; 3; 4; 5 ]
+let () = assert (all_enum = List.init count Fun.id)
+
+(* *)
+let of_enum_exc = Fun.compose Option.get of_enum
+
+(* *)
+let all = [ Red; Green; Yellow; Blue; Purple; Black ]
+let () = assert (all = List.map of_enum_exc all_enum) (* same order *)
 
 let to_square = function
   | Red -> "🟥"
@@ -21,7 +35,7 @@ let from_string = function
   | "b" | "B" | "🟦" -> Blue
   | "p" | "P" | "🟪" -> Purple
   | "k" | "K" | "⬛" -> Black
-  | other -> raise (Invalid_argument other)
+  | other -> invalid_arg other
 
 (* Get a uniformly random color *)
 let random () = of_enum (Random.int_in_range ~min ~max) |> Option.get
@@ -29,9 +43,7 @@ let random () = of_enum (Random.int_in_range ~min ~max) |> Option.get
 (* [random_excluding c] returns a uniformly random color that is not [c]  *)
 let random_excluding c =
   let i = Random.int_in_range ~min ~max:(max - 1) in
-  let avoid = to_enum c in
-  (* i has the same range as {0..5} / {avoid}, up to a permutation *)
-  (* Remap any index at or above [avoid] by adding one *)
-  let ret = Option.get (of_enum (if i < avoid then i else i + 1)) in
+  (* Remap any index at or above c by adding one *)
+  let ret = of_enum (if i >= to_enum c then i + 1 else i) |> Option.get in
   assert (not (equal c ret));
   ret

@@ -3,4 +3,8 @@
   (flags
    (:standard -noassert))
   (ocamlopt_flags
-   (:standard -O3 -inline 200))))
+   (:standard -O3)))
+ (_
+  (flags (:standard))
+  (ocamlopt_flags
+   (:standard -Oclassic))))
