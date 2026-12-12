@@ -1,3 +1,5 @@
+open Filler
+
 type multi =
   | OppMove of single option Iarray.t
       (** For a proof that a given strategy is at least so good, we have to show
