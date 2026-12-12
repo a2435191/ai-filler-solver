@@ -2,7 +2,7 @@
  (public_name filler)
  (name main)
  (modules main)
- (libraries filler))
+ (libraries filler prover))
 
 (executable
  (name bench)

@@ -1,7 +1,7 @@
 open Filler
 module Board = Board_with_cache
-module V = Prover.Verifier (Board)
-module P = Prover.Minimax (Board)
+module V = Prover.Deterministic.Verifier (Board)
+module P = Prover.Deterministic.Minimax (Board)
 
 let () = Random.init 5
 
@@ -41,7 +41,7 @@ let check is_treatment board =
   let claim, prover_time =
     time (fun () -> P.prove ~max_depth ~visited_count is_treatment board)
   in
-  let proof_size = Prover.proof_size claim.tree in
+  let proof_size = Prover.Deterministic.proof_size claim.tree in
   let accepted, verifier_time = time (fun () -> V.verify board claim) in
 
   Printf.printf "%s         | %6d | %5d | %.6f | %.6f\n"
