@@ -1,7 +1,7 @@
 (* Boolean circuit *)
 type index = int
 
-type circuit_node =
+type node =
   | Var of Var.t
   | And of (index * index)
   | Or of (index * index)
@@ -13,9 +13,9 @@ let cor l r = Or (l, r)
 let cnot x = Not x
 
 (* Each index is for something later in the array  *)
-type circuit = circuit_node array
+type t = node array
 
-let rec eval (f : Var.t -> bool) (c : circuit) (i : index) =
+let rec eval (f : Var.t -> bool) (c : t) (i : index) =
   assert (0 <= i && i < Array.length c);
   match c.(i) with
   | Var v -> f v
