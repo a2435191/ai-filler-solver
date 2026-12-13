@@ -27,7 +27,8 @@
   ocaml-option-flambda
   (alcotest :with-test)
   (qcheck-core :with-test)
-  (qcheck-alcotest :with-test))
+  (qcheck-alcotest :with-test)
+  zarith)
  (tags
   ("add topics" "to describe" your project)))
 
