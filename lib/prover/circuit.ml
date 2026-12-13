@@ -26,12 +26,15 @@ let rec check (c : t) (i : index) =
           (Printf.sprintf
              "The %s subformula at index %d references index %d (not later)"
              (if l <= i then "left" else "right")
-             i l)
+             i l);
+      check c l;
+      check c r
   | Not x ->
       if x <= i then
         invalid_arg
           (Printf.sprintf
-             "The subformula at index %d references index %d (not later)" i x)
+             "The subformula at index %d references index %d (not later)" i x);
+      check c x
 
 let rec eval (f : Var.t -> bool) (c : t) (i : index) =
   match c.(i) with
