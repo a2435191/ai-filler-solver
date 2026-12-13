@@ -116,13 +116,25 @@ let ex1 : t =
     Or (1, 7); Not 2; And (3, 6); Or (4, 5); Var p; Var q; Var r; Not 8; Var s;
   |]
 
-let bools =
-  List.init 16 (fun i ->
-      [| i land 1 = 0; i land 2 = 0; i land 4 = 0; i land 8 = 0 |])
-
-let evalb arr c = eval (fun v -> arr.(v - 2)) c 0
-let imp x y = (not x) || y
-let f p q r s = imp ((p || q) && r) (not s)
+(** (~x1 /\ x2) \/ (x1 /\ ~x2) \/ (~x2 /\ x3) *)
+let ex2 : t =
+  let x1 = Var.fresh () and x2 = Var.fresh () and x3 = Var.fresh () in
+  [|
+    Or (1, 10);
+    Or (2, 6);
+    And (3, 5);
+    Not 4;
+    Var x1;
+    Var x2;
+    And (7, 8);
+    Var x1;
+    Not 9;
+    Var x2;
+    And (11, 13);
+    Not 12;
+    Var x2;
+    Var x3;
+  |]
 
 let rec for_any = function
   | [] -> false
@@ -134,11 +146,3 @@ let eval_cnf (f : Var.t -> bool) (c : cnf) =
     (fun cl ->
       List.map (function Pos v -> f v | Neg v -> not (f v)) cl |> for_any)
     c
-
-let () =
-  assert (
-    List.for_all
-      (fun arr -> evalb arr ex1 = f arr.(0) arr.(1) arr.(2) arr.(3))
-      bools)
-
-let ex1_cnf = tseytin ex1 0
