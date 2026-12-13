@@ -22,3 +22,8 @@
  (name test_program)
  (modules test_program)
  (libraries filler prover alcotest))
+
+(test
+ (name test_prime)
+ (modules test_prime)
+ (libraries prover zarith alcotest))
