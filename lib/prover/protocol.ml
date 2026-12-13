@@ -14,8 +14,7 @@ module Prover (F : Prime.Field) = struct
       not treating the large, terminal block of auxiliary variables (exists) in
       any special way (i.e. this follows the normal sumcheck protocol). This
       makes the prover very slow. *)
-  let prover_eval (prefix : (operator * Program.var) list)
-      (matrix : Program.var Cnf.t) : F.t =
+  let prover_eval prefix (matrix : Program.var Cnf.t) =
     let rec go mapping prefix =
       let insert v x = Map.add v x mapping in
       let get_bound v =
