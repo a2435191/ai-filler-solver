@@ -52,6 +52,7 @@ module type Field = sig
 
   val equal : t -> t -> bool
   val is_zero : t -> bool
+  val is_one : t -> bool
 
   val random : ?rng:Random.State.t -> unit -> t
   (** A uniformly random element, e.g. for a verifier's challenge. Uses [Random]
@@ -104,6 +105,7 @@ end) : Field = struct
   let pow a n = powz a (Z.of_int n)
   let equal = Z.equal
   let is_zero a = Z.equal a Z.zero
+  let is_one a = Z.equal a Z.one
   let random ?rng () = Z.random_int ?rng p
   let to_string = Z.to_string
   let pp = Z.pp_print
