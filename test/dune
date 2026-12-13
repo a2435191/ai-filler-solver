@@ -27,3 +27,8 @@
  (name test_prime)
  (modules test_prime)
  (libraries prover zarith alcotest))
+
+(test
+ (name test_poly)
+ (modules test_poly)
+ (libraries prover zarith alcotest))
