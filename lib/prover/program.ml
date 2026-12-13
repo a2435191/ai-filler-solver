@@ -221,3 +221,28 @@ let flood_fill (b : var Dsl.t) ~colors ~depth (board : int array array) : result
     opp_size = size !opp_region;
     legal;
   }
+
+(** The matrix of the prenex formula:
+
+    [legal x_1 /\ (legal x_2 -> legal x_3 /\ (legal x_4 -> ... /\ (legal x_depth
+     -> us_size >= threshold)))], or the same but ending in
+    [... legal x_(depth-1) -> (legal x_depth /\ us_size >= threshold) ].
+
+    Returns the output wire. The builder input should probably just be
+    [Dsl.create ()]. *)
+let matrix (b : var Dsl.t) ~colors ~depth ~threshold (board : int array array) =
+  let { us_size; legal } = flood_fill b ~colors ~depth board in
+  let out_wire = ref (Bits.ge_int b us_size threshold) in
+  for i = depth - 1 downto 0 do
+    out_wire :=
+      match mover i with
+      | Filler.Board.Us -> and_ b legal.(i) !out_wire
+      | Filler.Board.Opp -> implies b legal.(i) !out_wire
+  done;
+  !out_wire
+
+(** The compiled program. See [matrix]. *)
+let compiled ~colors ~depth ~threshold (board : int array array) =
+  let b = Dsl.create () in
+  let out_wire = matrix b ~colors ~depth ~threshold board in
+  Dsl.compile b out_wire
