@@ -260,7 +260,8 @@ let tseytin_tests =
                 in
                 Alcotest.(check bool)
                   (Printf.sprintf "index %d mapped" j)
-                  (seen.(j) && is_gate) (Option.is_some v))
+                  (seen.(j) && is_gate)
+                  (Option.is_some v))
               new_vars)
           random_circuits );
     ( "mapped names are exactly the new variables in the CNF",
@@ -276,8 +277,7 @@ let tseytin_tests =
             (* [aux] is sorted and deduplicated, so this also checks that the
                mapped names are distinct *)
             Alcotest.(check (list string))
-              "names" aux
-              (List.sort compare mapped))
+              "names" aux (List.sort compare mapped))
           random_circuits );
     ( "mapped variables take their gates' values",
       `Quick,
@@ -301,7 +301,8 @@ let tseytin_tests =
                   | None -> f v
                 in
                 let out = Circuit.eval f c 0 in
-                Alcotest.(check bool) "CNF = circuit" out (Circuit.eval_cnf g cnf);
+                Alcotest.(check bool)
+                  "CNF = circuit" out (Circuit.eval_cnf g cnf);
                 (* every clause except the root's unit clause is a gate
                    constraint, and must hold whatever the output *)
                 Alcotest.(check bool)

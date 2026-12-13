@@ -22,8 +22,9 @@
 
 type index = int
 
-type wire = Const of bool | Gate of index
-(** A constant, or the gate with the given builder index *)
+type wire =
+  | Const of bool
+  | Gate of index  (** A constant, or the gate with the given builder index *)
 
 type 'v t = {
   mutable nodes : 'v Circuit.node array;
@@ -211,7 +212,8 @@ module Bits = struct
     List.init width (fun k -> const ((n lsr k) land 1 = 1))
 
   (** Fresh variables [mk 0], ..., [mk (width - 1)], least significant first *)
-  let vars b ~width (mk : int -> 'v) : t = List.init width (fun k -> var b (mk k))
+  let vars b ~width (mk : int -> 'v) : t =
+    List.init width (fun k -> var b (mk k))
 
   (** Pad the shorter of two vectors with zeros *)
   let pad (x : t) (y : t) : t * t =
@@ -266,7 +268,8 @@ module Bits = struct
     let x, y = pad x y in
     (* scan from the least significant bit: [acc] is [x mod 2^k >= y mod 2^k] *)
     List.fold_left2
-      (fun acc xi yi -> or_ b (and_ b xi (not_ b yi)) (and_ b (iff b xi yi) acc))
+      (fun acc xi yi ->
+        or_ b (and_ b xi (not_ b yi)) (and_ b (iff b xi yi) acc))
       tt x y
 
   (** [eq_int b x n] is [x = n]. [false] if [n] is negative or does not fit in

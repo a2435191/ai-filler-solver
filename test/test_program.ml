@@ -34,11 +34,7 @@ let assignments : (string -> bool) list =
 (* Random circuits with a reference semantics                               *)
 (* ------------------------------------------------------------------------ *)
 
-type 'v sample = {
-  b : 'v P.t;
-  out : P.wire;
-  reference : ('v -> bool) -> bool;
-}
+type 'v sample = { b : 'v P.t; out : P.wire; reference : ('v -> bool) -> bool }
 
 (** Build [n_ops] random gates over [inputs] and the constants, each operating
     on randomly chosen earlier wires, and return the last one *)
@@ -90,7 +86,8 @@ let compile_tests =
           (fun s ->
             List.iter
               (fun f ->
-                Alcotest.(check bool) "eval" (s.reference f) (P.eval s.b f s.out))
+                Alcotest.(check bool)
+                  "eval" (s.reference f) (P.eval s.b f s.out))
               assignments)
           samples );
     ( "compiled circuits match the reference",
@@ -202,9 +199,7 @@ let compile_tests =
         match P.compile b !w with
         | P.Circuit compiled ->
             Alcotest.(check int) "size" (depth + 2) (Array.length compiled);
-            Alcotest.(check bool)
-              "value" true
-              (P.eval b (fun _ -> true) !w)
+            Alcotest.(check bool) "value" true (P.eval b (fun _ -> true) !w)
         | P.Constant _ -> Alcotest.fail "unexpected constant" );
   ]
 
@@ -213,7 +208,9 @@ let compile_tests =
 (* ------------------------------------------------------------------------ *)
 
 let simplification_tests =
-  let wire = Alcotest.testable (fun ppf _ -> Format.fprintf ppf "<wire>") ( = ) in
+  let wire =
+    Alcotest.testable (fun ppf _ -> Format.fprintf ppf "<wire>") ( = )
+  in
   [
     ( "identical gates are shared",
       `Quick,
@@ -294,14 +291,16 @@ let bits_tests =
       `Quick,
       fun () ->
         for_all_pairs (fun b x y f n m ->
-            Alcotest.(check int) "sum" (n + m) (P.Bits.eval b f (P.Bits.add b x y)))
-    );
+            Alcotest.(check int)
+              "sum" (n + m)
+              (P.Bits.eval b f (P.Bits.add b x y))) );
     ( "eq and ge",
       `Quick,
       fun () ->
         for_all_pairs (fun b x y f n m ->
             Alcotest.(check bool) "eq" (n = m) (P.eval b f (P.Bits.eq b x y));
-            Alcotest.(check bool) "ge" (n >= m) (P.eval b f (P.Bits.ge b x y))) );
+            Alcotest.(check bool) "ge" (n >= m) (P.eval b f (P.Bits.ge b x y)))
+    );
     ( "eq_int and ge_int",
       `Quick,
       fun () ->
@@ -339,7 +338,10 @@ let bits_tests =
           for mask = 0 to (1 lsl k) - 1 do
             let f v = (mask lsr int_of_string v) land 1 = 1 in
             let expected =
-              List.length (List.filter (fun i -> (mask lsr i) land 1 = 1) (List.init k Fun.id))
+              List.length
+                (List.filter
+                   (fun i -> (mask lsr i) land 1 = 1)
+                   (List.init k Fun.id))
             in
             Alcotest.(check int) "popcount" expected (P.Bits.eval b f count)
           done
@@ -349,7 +351,9 @@ let bits_tests =
       fun () ->
         let b = P.create () in
         let count = P.Bits.popcount b [ P.tt; P.ff; P.tt; P.tt ] in
-        Alcotest.(check int) "value" 3 (P.Bits.eval b (fun _ -> assert false) count);
+        Alcotest.(check int)
+          "value" 3
+          (P.Bits.eval b (fun _ -> assert false) count);
         Alcotest.(check int) "no gates" 0 (P.size b) );
   ]
 
