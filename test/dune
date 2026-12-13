@@ -7,3 +7,8 @@
  (name test_intrinsics)
  (modules test_intrinsics)
  (libraries filler alcotest))
+
+(test
+ (name test_prover)
+ (modules test_prover)
+ (libraries filler prover alcotest))
