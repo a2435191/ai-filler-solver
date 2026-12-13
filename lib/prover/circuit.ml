@@ -43,18 +43,6 @@ let rec eval (f : Var.t -> bool) (c : t) (i : index) =
   | Or (l, r) -> eval f c l || eval f c r
   | Not x -> not (eval f c x)
 
-(** Indices of subformulas (not including simple variables or [i] itself) *)
-let subformulas (c : t) (i : index) =
-  let rec go ?(include_self = true) i =
-    assert (0 <= i && i < Array.length c);
-    let head = if include_self then [ i ] else [] in
-    match c.(i) with
-    | Var _ -> []
-    | And (l, r) | Or (l, r) -> List.sort_uniq Int.compare (head @ go l @ go r)
-    | Not x -> List.sort_uniq Int.compare (head @ go x)
-  in
-  go ~include_self:false i
-
 type cnf_literal = Pos of Var.t | Neg of Var.t
 
 type cnf_clause = cnf_literal list
