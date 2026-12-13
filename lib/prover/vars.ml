@@ -3,7 +3,7 @@ type 'v t = unit -> 'v
 
 type 'v gen = 'v t
 
-let with_prefix pre ?(start = 1) : string t =
+let with_prefix ?(start = 1) pre : string t =
   let cntr = ref start in
   fun () ->
     let out = pre ^ string_of_int !cntr in
