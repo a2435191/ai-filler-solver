@@ -12,3 +12,8 @@
  (name test_prover)
  (modules test_prover)
  (libraries filler prover alcotest))
+
+(test
+ (name test_program)
+ (modules test_program)
+ (libraries prover alcotest))
