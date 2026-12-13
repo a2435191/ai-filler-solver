@@ -123,3 +123,6 @@ let tseytin (gen : 'v Vars.gen) (c : 'v t) (i : index) :
 
 let eval_cnf (f : 'v -> bool) (c : 'v cnf) =
   List.for_all (List.exists (function Pos v -> f v | Neg v -> not (f v))) c
+
+let cnf_true : 'v cnf = []
+let cnf_false : 'v cnf = [ [] ]
