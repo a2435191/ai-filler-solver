@@ -13,7 +13,6 @@
    alone. *)
 
 open Prover
-module P = Program
 
 let () = Random.init 23
 let inputs = [ "a"; "b"; "c"; "d"; "e" ]
@@ -34,32 +33,36 @@ let assignments : (string -> bool) list =
 (* Random circuits with a reference semantics                               *)
 (* ------------------------------------------------------------------------ *)
 
-type 'v sample = { b : 'v P.t; out : P.wire; reference : ('v -> bool) -> bool }
+type 'v sample = {
+  b : 'v Dsl.t;
+  out : Dsl.wire;
+  reference : ('v -> bool) -> bool;
+}
 
 (** Build [n_ops] random gates over [inputs] and the constants, each operating
     on randomly chosen earlier wires, and return the last one *)
 let random_sample n_ops : string sample =
-  let b = P.create () in
+  let b = Dsl.create () in
   let pool =
     ref
-      ((P.tt, fun _ -> true)
-      :: (P.ff, fun _ -> false)
-      :: List.map (fun v -> (P.var b v, fun f -> f v)) inputs)
+      ((Dsl.tt, fun _ -> true)
+      :: (Dsl.ff, fun _ -> false)
+      :: List.map (fun v -> (Dsl.var b v, fun f -> f v)) inputs)
   in
   let pick () = List.nth !pool (Random.int (List.length !pool)) in
   for _ = 1 to n_ops do
     let (x, fx), (y, fy), (z, fz) = (pick (), pick (), pick ()) in
     let w =
       match Random.int 9 with
-      | 0 -> (P.not_ b x, fun f -> not (fx f))
-      | 1 -> (P.and_ b x y, fun f -> fx f && fy f)
-      | 2 -> (P.or_ b x y, fun f -> fx f || fy f)
-      | 3 -> (P.xor b x y, fun f -> fx f <> fy f)
-      | 4 -> (P.iff b x y, fun f -> fx f = fy f)
-      | 5 -> (P.implies b x y, fun f -> (not (fx f)) || fy f)
-      | 6 -> (P.ite b x y z, fun f -> if fx f then fy f else fz f)
-      | 7 -> (P.all b [ x; y; z ], fun f -> fx f && fy f && fz f)
-      | _ -> (P.any b [ x; y; z ], fun f -> fx f || fy f || fz f)
+      | 0 -> (Dsl.not_ b x, fun f -> not (fx f))
+      | 1 -> (Dsl.and_ b x y, fun f -> fx f && fy f)
+      | 2 -> (Dsl.or_ b x y, fun f -> fx f || fy f)
+      | 3 -> (Dsl.xor b x y, fun f -> fx f <> fy f)
+      | 4 -> (Dsl.iff b x y, fun f -> fx f = fy f)
+      | 5 -> (Dsl.implies b x y, fun f -> (not (fx f)) || fy f)
+      | 6 -> (Dsl.ite b x y z, fun f -> if fx f then fy f else fz f)
+      | 7 -> (Dsl.all b [ x; y; z ], fun f -> fx f && fy f && fz f)
+      | _ -> (Dsl.any b [ x; y; z ], fun f -> fx f || fy f || fz f)
     in
     pool := w :: !pool
   done;
@@ -70,8 +73,8 @@ let samples = List.init 200 (fun _ -> random_sample (1 + Random.int 25))
 
 (** Like [Circuit.eval], but [Constant]s evaluate to themselves *)
 let eval_compiled f = function
-  | P.Constant x -> x
-  | P.Circuit c -> Circuit.eval f c 0
+  | Dsl.Constant x -> x
+  | Dsl.Circuit c -> Circuit.eval f c 0
 
 (* ------------------------------------------------------------------------ *)
 (* Evaluation and compilation                                               *)
@@ -87,7 +90,7 @@ let compile_tests =
             List.iter
               (fun f ->
                 Alcotest.(check bool)
-                  "eval" (s.reference f) (P.eval s.b f s.out))
+                  "eval" (s.reference f) (Dsl.eval s.b f s.out))
               assignments)
           samples );
     ( "compiled circuits match the reference",
@@ -95,7 +98,7 @@ let compile_tests =
       fun () ->
         List.iter
           (fun s ->
-            let compiled = P.compile s.b s.out in
+            let compiled = Dsl.compile s.b s.out in
             List.iter
               (fun f ->
                 Alcotest.(check bool)
@@ -107,9 +110,9 @@ let compile_tests =
       fun () ->
         List.iter
           (fun s ->
-            match P.compile s.b s.out with
-            | P.Constant _ -> ()
-            | P.Circuit c ->
+            match Dsl.compile s.b s.out with
+            | Dsl.Constant _ -> ()
+            | Dsl.Circuit c ->
                 Circuit.check c 0;
                 (* every node is reachable from the root: count them by
                    Tseytin, which maps exactly the reachable gates *)
@@ -134,9 +137,9 @@ let compile_tests =
       fun () ->
         List.iter
           (fun s ->
-            match P.compile s.b s.out with
-            | P.Constant _ -> ()
-            | P.Circuit c ->
+            match Dsl.compile s.b s.out with
+            | Dsl.Constant _ -> ()
+            | Dsl.Circuit c ->
                 let cnf, mapped = Circuit.tseytin (Vars.with_prefix "x") c 0 in
                 let gate_of_name =
                   List.concat
@@ -159,48 +162,48 @@ let compile_tests =
     ( "constant outputs compile to Constant",
       `Quick,
       fun () ->
-        let b = P.create () in
-        let a = P.var b "a" in
+        let b = Dsl.create () in
+        let a = Dsl.var b "a" in
         let check_const msg expected w =
-          match P.compile b w with
-          | P.Constant x -> Alcotest.(check bool) msg expected x
-          | P.Circuit _ -> Alcotest.fail (msg ^ ": not folded")
+          match Dsl.compile b w with
+          | Dsl.Constant x -> Alcotest.(check bool) msg expected x
+          | Dsl.Circuit _ -> Alcotest.fail (msg ^ ": not folded")
         in
-        check_const "a || not a" true (P.or_ b a (P.not_ b a));
-        check_const "a && not a" false (P.and_ b a (P.not_ b a));
-        check_const "xor a a" false (P.xor b a a);
-        check_const "iff a a" true (P.iff b a a);
-        check_const "empty all" true (P.all b []);
-        check_const "empty any" false (P.any b []) );
+        check_const "a || not a" true (Dsl.or_ b a (Dsl.not_ b a));
+        check_const "a && not a" false (Dsl.and_ b a (Dsl.not_ b a));
+        check_const "xor a a" false (Dsl.xor b a a);
+        check_const "iff a a" true (Dsl.iff b a a);
+        check_const "empty all" true (Dsl.all b []);
+        check_const "empty any" false (Dsl.any b []) );
     ( "compiling an inner wire keeps only its subcircuit",
       `Quick,
       fun () ->
-        let b = P.create () in
-        let a = P.var b "a" and c = P.var b "c" in
-        let inner = P.not_ b a in
-        let _outer = P.and_ b inner c in
-        match P.compile b inner with
-        | P.Circuit compiled ->
+        let b = Dsl.create () in
+        let a = Dsl.var b "a" and c = Dsl.var b "c" in
+        let inner = Dsl.not_ b a in
+        let _outer = Dsl.and_ b inner c in
+        match Dsl.compile b inner with
+        | Dsl.Circuit compiled ->
             Alcotest.(check bool)
               "circuit" true
               (compiled = [| Circuit.Not 1; Circuit.Var "a" |])
-        | P.Constant _ -> Alcotest.fail "unexpected constant" );
+        | Dsl.Constant _ -> Alcotest.fail "unexpected constant" );
     ( "deep circuits compile without recursion",
       `Quick,
       fun () ->
-        let b = P.create () in
-        let a = P.var b "a" and c = P.var b "c" in
+        let b = Dsl.create () in
+        let a = Dsl.var b "a" and c = Dsl.var b "c" in
         let depth = 10_000 in
         (* alternating so nothing simplifies: ((a && c) || a) && c ... *)
         let w = ref a in
         for k = 1 to depth do
-          w := if k mod 2 = 1 then P.and_ b !w c else P.or_ b !w a
+          w := if k mod 2 = 1 then Dsl.and_ b !w c else Dsl.or_ b !w a
         done;
-        match P.compile b !w with
-        | P.Circuit compiled ->
+        match Dsl.compile b !w with
+        | Dsl.Circuit compiled ->
             Alcotest.(check int) "size" (depth + 2) (Array.length compiled);
-            Alcotest.(check bool) "value" true (P.eval b (fun _ -> true) !w)
-        | P.Constant _ -> Alcotest.fail "unexpected constant" );
+            Alcotest.(check bool) "value" true (Dsl.eval b (fun _ -> true) !w)
+        | Dsl.Constant _ -> Alcotest.fail "unexpected constant" );
   ]
 
 (* ------------------------------------------------------------------------ *)
@@ -215,31 +218,31 @@ let simplification_tests =
     ( "identical gates are shared",
       `Quick,
       fun () ->
-        let b = P.create () in
-        let a = P.var b "a" and c = P.var b "c" in
-        let x = P.and_ b a c in
-        let n = P.size b in
-        Alcotest.check wire "same var" a (P.var b "a");
-        Alcotest.check wire "same gate" x (P.and_ b a c);
-        Alcotest.check wire "commuted" x (P.and_ b c a);
-        Alcotest.(check int) "no new gates" n (P.size b) );
+        let b = Dsl.create () in
+        let a = Dsl.var b "a" and c = Dsl.var b "c" in
+        let x = Dsl.and_ b a c in
+        let n = Dsl.size b in
+        Alcotest.check wire "same var" a (Dsl.var b "a");
+        Alcotest.check wire "same gate" x (Dsl.and_ b a c);
+        Alcotest.check wire "commuted" x (Dsl.and_ b c a);
+        Alcotest.(check int) "no new gates" n (Dsl.size b) );
     ( "local identities",
       `Quick,
       fun () ->
-        let b = P.create () in
-        let a = P.var b "a" and c = P.var b "c" in
-        Alcotest.check wire "not not" a (P.not_ b (P.not_ b a));
-        Alcotest.check wire "a && a" a (P.and_ b a a);
-        Alcotest.check wire "a || a" a (P.or_ b a a);
-        Alcotest.check wire "a && true" a (P.and_ b a P.tt);
-        Alcotest.check wire "a || false" a (P.or_ b a P.ff);
-        Alcotest.check wire "a && false" P.ff (P.and_ b a P.ff);
-        Alcotest.check wire "a || true" P.tt (P.or_ b a P.tt);
-        Alcotest.check wire "not a && a" P.ff (P.and_ b (P.not_ b a) a);
-        Alcotest.check wire "ite true" a (P.ite b P.tt a c);
-        Alcotest.check wire "ite false" c (P.ite b P.ff a c);
-        Alcotest.check wire "ite same" a (P.ite b c a a);
-        Alcotest.check wire "singleton all" a (P.all b [ a ]) );
+        let b = Dsl.create () in
+        let a = Dsl.var b "a" and c = Dsl.var b "c" in
+        Alcotest.check wire "not not" a (Dsl.not_ b (Dsl.not_ b a));
+        Alcotest.check wire "a && a" a (Dsl.and_ b a a);
+        Alcotest.check wire "a || a" a (Dsl.or_ b a a);
+        Alcotest.check wire "a && true" a (Dsl.and_ b a Dsl.tt);
+        Alcotest.check wire "a || false" a (Dsl.or_ b a Dsl.ff);
+        Alcotest.check wire "a && false" Dsl.ff (Dsl.and_ b a Dsl.ff);
+        Alcotest.check wire "a || true" Dsl.tt (Dsl.or_ b a Dsl.tt);
+        Alcotest.check wire "not a && a" Dsl.ff (Dsl.and_ b (Dsl.not_ b a) a);
+        Alcotest.check wire "ite true" a (Dsl.ite b Dsl.tt a c);
+        Alcotest.check wire "ite false" c (Dsl.ite b Dsl.ff a c);
+        Alcotest.check wire "ite same" a (Dsl.ite b c a a);
+        Alcotest.check wire "singleton all" a (Dsl.all b [ a ]) );
   ]
 
 (* ------------------------------------------------------------------------ *)
@@ -249,8 +252,8 @@ let simplification_tests =
 (** Bit vectors [x] and [y] of the given widths over fresh variables, and an
     assignment making them equal to [n] and [m] *)
 let two_numbers b ~wx ~wy =
-  let x = P.Bits.vars b ~width:wx (fun k -> Printf.sprintf "x%d" k) in
-  let y = P.Bits.vars b ~width:wy (fun k -> Printf.sprintf "y%d" k) in
+  let x = Dsl.Bits.vars b ~width:wx (fun k -> Printf.sprintf "x%d" k) in
+  let y = Dsl.Bits.vars b ~width:wy (fun k -> Printf.sprintf "y%d" k) in
   let assign n m v =
     let k = int_of_string (String.sub v 1 (String.length v - 1)) in
     let num = if v.[0] = 'x' then n else m in
@@ -263,7 +266,7 @@ let two_numbers b ~wx ~wy =
 let for_all_pairs fn =
   for wx = 1 to 3 do
     for wy = 1 to 3 do
-      let b = P.create () in
+      let b = Dsl.create () in
       let x, y, assign = two_numbers b ~wx ~wy in
       for n = 0 to (1 lsl wx) - 1 do
         for m = 0 to (1 lsl wy) - 1 do
@@ -278,29 +281,34 @@ let bits_tests =
     ( "of_int",
       `Quick,
       fun () ->
-        let b = P.create () in
+        let b = Dsl.create () in
         for n = 0 to 15 do
           Alcotest.(check int)
             "value" n
-            (P.Bits.eval b (fun _ -> assert false) (P.Bits.of_int ~width:4 n))
+            (Dsl.Bits.eval b
+               (fun _ -> assert false)
+               (Dsl.Bits.of_int ~width:4 n))
         done;
         Alcotest.check_raises "too wide"
           (Invalid_argument "16 does not fit in 4 bits") (fun () ->
-            ignore (P.Bits.of_int ~width:4 16)) );
+            ignore (Dsl.Bits.of_int ~width:4 16)) );
     ( "add",
       `Quick,
       fun () ->
         for_all_pairs (fun b x y f n m ->
             Alcotest.(check int)
               "sum" (n + m)
-              (P.Bits.eval b f (P.Bits.add b x y))) );
+              (Dsl.Bits.eval b f (Dsl.Bits.add b x y))) );
     ( "eq and ge",
       `Quick,
       fun () ->
         for_all_pairs (fun b x y f n m ->
-            Alcotest.(check bool) "eq" (n = m) (P.eval b f (P.Bits.eq b x y));
-            Alcotest.(check bool) "ge" (n >= m) (P.eval b f (P.Bits.ge b x y)))
-    );
+            Alcotest.(check bool)
+              "eq" (n = m)
+              (Dsl.eval b f (Dsl.Bits.eq b x y));
+            Alcotest.(check bool)
+              "ge" (n >= m)
+              (Dsl.eval b f (Dsl.Bits.ge b x y))) );
     ( "eq_int and ge_int",
       `Quick,
       fun () ->
@@ -309,32 +317,32 @@ let bits_tests =
               Alcotest.(check bool)
                 (Printf.sprintf "%d = %d" n k)
                 (n = k)
-                (P.eval b f (P.Bits.eq_int b x k));
+                (Dsl.eval b f (Dsl.Bits.eq_int b x k));
               Alcotest.(check bool)
                 (Printf.sprintf "%d >= %d" n k)
                 (n >= k)
-                (P.eval b f (P.Bits.ge_int b x k))
+                (Dsl.eval b f (Dsl.Bits.ge_int b x k))
             done) );
     ( "ite",
       `Quick,
       fun () ->
         for_all_pairs (fun b x y f n m ->
-            let c = P.var b "c" in
+            let c = Dsl.var b "c" in
             List.iter
               (fun cv ->
                 let g v = if v = "c" then cv else f v in
                 Alcotest.(check int)
                   "ite"
                   (if cv then n else m)
-                  (P.Bits.eval b g (P.Bits.ite b c x y)))
+                  (Dsl.Bits.eval b g (Dsl.Bits.ite b c x y)))
               [ true; false ]) );
     ( "popcount",
       `Quick,
       fun () ->
         for k = 0 to 7 do
-          let b = P.create () in
-          let ws = List.init k (fun i -> P.var b (string_of_int i)) in
-          let count = P.Bits.popcount b ws in
+          let b = Dsl.create () in
+          let ws = List.init k (fun i -> Dsl.var b (string_of_int i)) in
+          let count = Dsl.Bits.popcount b ws in
           for mask = 0 to (1 lsl k) - 1 do
             let f v = (mask lsr int_of_string v) land 1 = 1 in
             let expected =
@@ -343,18 +351,18 @@ let bits_tests =
                    (fun i -> (mask lsr i) land 1 = 1)
                    (List.init k Fun.id))
             in
-            Alcotest.(check int) "popcount" expected (P.Bits.eval b f count)
+            Alcotest.(check int) "popcount" expected (Dsl.Bits.eval b f count)
           done
         done );
     ( "popcount of constants folds away",
       `Quick,
       fun () ->
-        let b = P.create () in
-        let count = P.Bits.popcount b [ P.tt; P.ff; P.tt; P.tt ] in
+        let b = Dsl.create () in
+        let count = Dsl.Bits.popcount b [ Dsl.tt; Dsl.ff; Dsl.tt; Dsl.tt ] in
         Alcotest.(check int)
           "value" 3
-          (P.Bits.eval b (fun _ -> assert false) count);
-        Alcotest.(check int) "no gates" 0 (P.size b) );
+          (Dsl.Bits.eval b (fun _ -> assert false) count);
+        Alcotest.(check int) "no gates" 0 (Dsl.size b) );
   ]
 
 let () =
