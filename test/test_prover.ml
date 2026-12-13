@@ -63,6 +63,23 @@ let shared_chain depth : string Circuit.t =
   Array.init (depth + 1) (fun i ->
       if i = depth then Circuit.Var "a" else Circuit.And (i + 1, i + 1))
 
+(** [reachable c i] marks the nodes reachable from [i] (including [i]) *)
+let reachable (c : 'v Circuit.t) i =
+  let seen = Array.make (Array.length c) false in
+  let rec go i =
+    if not seen.(i) then begin
+      seen.(i) <- true;
+      match c.(i) with
+      | Circuit.Var _ -> ()
+      | Circuit.Not x -> go x
+      | Circuit.And (l, r) | Circuit.Or (l, r) ->
+          go l;
+          go r
+    end
+  in
+  go i;
+  seen
+
 let cnf_vars (cnf : 'v cnf) =
   List.concat_map (List.map (function Pos v | Neg v -> v)) cnf
   |> List.sort_uniq compare
@@ -174,7 +191,7 @@ let tseytin_tests =
       fun () ->
         List.iter
           (fun c ->
-            let cnf, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+            let cnf, _ = Circuit.tseytin (Vars.with_prefix "x") c 0 in
             List.iter
               (fun f ->
                 Alcotest.(check int)
@@ -188,7 +205,7 @@ let tseytin_tests =
       fun () ->
         List.iter
           (fun c ->
-            let cnf, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+            let cnf, _ = Circuit.tseytin (Vars.with_prefix "x") c 0 in
             List.iter
               (fun cl ->
                 Alcotest.(check bool) "width <= 3" true (List.length cl <= 3))
@@ -208,7 +225,7 @@ let tseytin_tests =
             Circuit.Var "b";
           |]
         in
-        let cnf, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+        let cnf, _ = Circuit.tseytin (Vars.with_prefix "x") c 0 in
         Alcotest.(check (list string))
           "variables"
           [ "a"; "b"; "x1"; "x2"; "x3" ]
@@ -217,7 +234,7 @@ let tseytin_tests =
       `Quick,
       fun () ->
         let depth = 200 in
-        let cnf, new_vars =
+        let cnf, _ =
           Circuit.tseytin (Vars.with_prefix "x") (shared_chain depth) 0
         in
         (* one unit clause for the root, three clauses per And gate *)
@@ -229,6 +246,96 @@ let tseytin_tests =
           "cnf" true
           (fst (Circuit.tseytin (Vars.with_prefix "x") [| Circuit.Var "a" |] 0)
           = [ [ Pos "a" ] ]) );
+    ( "mapping covers exactly the reachable gates",
+      `Quick,
+      fun () ->
+        List.iter
+          (fun c ->
+            let _, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+            let seen = reachable c 0 in
+            Array.iteri
+              (fun j v ->
+                let is_gate =
+                  match c.(j) with Circuit.Var _ -> false | _ -> true
+                in
+                Alcotest.(check bool)
+                  (Printf.sprintf "index %d mapped" j)
+                  (seen.(j) && is_gate) (Option.is_some v))
+              new_vars)
+          random_circuits );
+    ( "mapped names are exactly the new variables in the CNF",
+      `Quick,
+      fun () ->
+        List.iter
+          (fun c ->
+            let cnf, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+            let mapped = Array.to_list new_vars |> List.filter_map Fun.id in
+            let aux =
+              List.filter (fun v -> not (List.mem v inputs)) (cnf_vars cnf)
+            in
+            (* [aux] is sorted and deduplicated, so this also checks that the
+               mapped names are distinct *)
+            Alcotest.(check (list string))
+              "names" aux
+              (List.sort compare mapped))
+          random_circuits );
+    ( "mapped variables take their gates' values",
+      `Quick,
+      fun () ->
+        List.iter
+          (fun c ->
+            let cnf, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+            let gate_of_name =
+              List.concat
+                (List.mapi
+                   (fun j v -> Option.to_list (Option.map (fun v -> (v, j)) v))
+                   (Array.to_list new_vars))
+            in
+            List.iter
+              (fun f ->
+                (* the assignment that sets each new variable to its gate's
+                   value, and every input variable according to [f] *)
+                let g v =
+                  match List.assoc_opt v gate_of_name with
+                  | Some j -> Circuit.eval f c j
+                  | None -> f v
+                in
+                let out = Circuit.eval f c 0 in
+                Alcotest.(check bool) "CNF = circuit" out (Circuit.eval_cnf g cnf);
+                (* every clause except the root's unit clause is a gate
+                   constraint, and must hold whatever the output *)
+                Alcotest.(check bool)
+                  "gate constraints" true
+                  (Circuit.eval_cnf g (List.tl cnf)))
+              assignments)
+          random_circuits );
+    ( "mapping from an inner index",
+      `Quick,
+      fun () ->
+        (* 0 comes before the root and 3 is unreachable from it *)
+        let c =
+          [|
+            Circuit.Not 1;
+            Circuit.And (2, 4);
+            Circuit.Not 4;
+            Circuit.Or (4, 5);
+            Circuit.Var "a";
+            Circuit.Var "b";
+          |]
+        in
+        let _, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 1 in
+        Alcotest.(check (array (option string)))
+          "mapping"
+          [| None; Some "x1"; Some "x2"; None; None; None |]
+          new_vars );
+    ( "a bare variable maps nothing",
+      `Quick,
+      fun () ->
+        let _, new_vars =
+          Circuit.tseytin (Vars.with_prefix "x") [| Circuit.Var "a" |] 0
+        in
+        Alcotest.(check (array (option string))) "mapping" [| None |] new_vars
+    );
     ( "eval_cnf edge cases",
       `Quick,
       fun () ->
