@@ -81,12 +81,18 @@ let tseytin_subexp_and c a b : 'v cnf =
 let tseytin_subexp_or c a b : 'v cnf =
   [ [ Pos a; Pos b; Neg c ]; [ Neg a; Pos c ]; [ Neg b; Pos c ] ]
 
-(** https://en.wikipedia.org/wiki/Tseytin_transformation *)
-let tseytin (gen : 'v Vars.gen) (c : 'v t) (i : index) : 'v cnf =
+(** https://en.wikipedia.org/wiki/Tseytin_transformation. Returns the <=3-CNF
+    anda mapping from indices in [c] to the new variable names. For [Var] nodes,
+    the same name is used. *)
+let tseytin (gen : 'v Vars.gen) (c : 'v t) (i : index) :
+    'v cnf * 'v option array =
   let new_vars = Array.make (Array.length c) None in
   let get_var_for_expr i =
     match c.(i) with
-    | Var v -> v
+    | Var v ->
+        (* Only needed for the returned mappings *)
+        new_vars.(i) <- Some v;
+        v
     | _ -> (
         match new_vars.(i) with
         | Some v -> v
@@ -120,7 +126,7 @@ let tseytin (gen : 'v Vars.gen) (c : 'v t) (i : index) : 'v cnf =
   in
   let constraint_subexps = go i in
   let head_var = get_var_for_expr i in
-  [ Pos head_var ] :: constraint_subexps
+  ([ Pos head_var ] :: constraint_subexps, new_vars)
 
 let eval_cnf (f : 'v -> bool) (c : 'v cnf) =
   List.for_all (List.exists (function Pos v -> f v | Neg v -> not (f v))) c

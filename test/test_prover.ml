@@ -174,7 +174,7 @@ let tseytin_tests =
       fun () ->
         List.iter
           (fun c ->
-            let cnf = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+            let cnf, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
             List.iter
               (fun f ->
                 Alcotest.(check int)
@@ -188,9 +188,11 @@ let tseytin_tests =
       fun () ->
         List.iter
           (fun c ->
-            Circuit.tseytin (Vars.with_prefix "x") c 0
-            |> List.iter (fun cl ->
-                Alcotest.(check bool) "width <= 3" true (List.length cl <= 3)))
+            let cnf, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+            List.iter
+              (fun cl ->
+                Alcotest.(check bool) "width <= 3" true (List.length cl <= 3))
+              cnf)
           random_circuits );
     ( "one aux variable per reachable gate",
       `Quick,
@@ -206,7 +208,7 @@ let tseytin_tests =
             Circuit.Var "b";
           |]
         in
-        let cnf = Circuit.tseytin (Vars.with_prefix "x") c 0 in
+        let cnf, new_vars = Circuit.tseytin (Vars.with_prefix "x") c 0 in
         Alcotest.(check (list string))
           "variables"
           [ "a"; "b"; "x1"; "x2"; "x3" ]
@@ -215,7 +217,7 @@ let tseytin_tests =
       `Quick,
       fun () ->
         let depth = 200 in
-        let cnf =
+        let cnf, new_vars =
           Circuit.tseytin (Vars.with_prefix "x") (shared_chain depth) 0
         in
         (* one unit clause for the root, three clauses per And gate *)
@@ -225,7 +227,7 @@ let tseytin_tests =
       fun () ->
         Alcotest.(check bool)
           "cnf" true
-          (Circuit.tseytin (Vars.with_prefix "x") [| Circuit.Var "a" |] 0
+          (fst (Circuit.tseytin (Vars.with_prefix "x") [| Circuit.Var "a" |] 0)
           = [ [ Pos "a" ] ]) );
     ( "eval_cnf edge cases",
       `Quick,
