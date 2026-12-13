@@ -100,8 +100,7 @@ let check_tests =
         [| Circuit.And (1, 5); Circuit.Var "a" |] );
     ( "error in a shared subcircuit",
       `Quick,
-      check_raises
-        "The subformula at index 2 references index 1 (not later)"
+      check_raises "The subformula at index 2 references index 1 (not later)"
         [| Circuit.And (1, 2); Circuit.Not 2; Circuit.Not 1 |] );
     ( "linear on a deep shared chain",
       `Quick,
@@ -129,7 +128,9 @@ let eval_tests =
       `Quick,
       fun () ->
         let c =
-          [| Circuit.Not 1; Circuit.And (2, 3); Circuit.Var "a"; Circuit.Var "b" |]
+          [|
+            Circuit.Not 1; Circuit.And (2, 3); Circuit.Var "a"; Circuit.Var "b";
+          |]
         in
         let f v = v = "a" in
         Alcotest.(check bool) "root" true (Circuit.eval f c 0);
@@ -148,8 +149,8 @@ let eval_tests =
 (* Circuit.tseytin and Circuit.eval_cnf                                     *)
 (* ------------------------------------------------------------------------ *)
 
-(** For a fixed input assignment [f], the number of assignments to the
-    auxiliary variables of [cnf] that satisfy it *)
+(** For a fixed input assignment [f], the number of assignments to the auxiliary
+    variables of [cnf] that satisfy it *)
 let count_satisfying f cnf =
   let aux = List.filter (fun v -> not (List.mem v inputs)) (cnf_vars cnf) in
   let k = List.length aux in
@@ -207,12 +208,16 @@ let tseytin_tests =
         in
         let cnf = Circuit.tseytin (Vars.with_prefix "x") c 0 in
         Alcotest.(check (list string))
-          "variables" [ "a"; "b"; "x1"; "x2"; "x3" ] (cnf_vars cnf) );
+          "variables"
+          [ "a"; "b"; "x1"; "x2"; "x3" ]
+          (cnf_vars cnf) );
     ( "shared gates are encoded once",
       `Quick,
       fun () ->
         let depth = 200 in
-        let cnf = Circuit.tseytin (Vars.with_prefix "x") (shared_chain depth) 0 in
+        let cnf =
+          Circuit.tseytin (Vars.with_prefix "x") (shared_chain depth) 0
+        in
         (* one unit clause for the root, three clauses per And gate *)
         Alcotest.(check int) "clauses" (1 + (3 * depth)) (List.length cnf) );
     ( "a bare variable",
@@ -264,7 +269,8 @@ let vars_tests =
         let n1 = g1 () in
         let n2 = g2 () in
         let n3 = g1 () in
-        Alcotest.(check (list string)) "names" [ "x1"; "x1"; "x2" ] [ n1; n2; n3 ] );
+        Alcotest.(check (list string))
+          "names" [ "x1"; "x1"; "x2" ] [ n1; n2; n3 ] );
     ( "fresh avoids the constants and never repeats",
       `Quick,
       fun () ->
@@ -330,8 +336,8 @@ let deterministic_tests =
       `Quick,
       fun () ->
         Alcotest.check_raises "error"
-          (Invalid_argument "Expected max_depth > 0, got 0 instead")
-          (fun () -> ignore (P.prove ~max_depth:0 false (List.hd boards))) );
+          (Invalid_argument "Expected max_depth > 0, got 0 instead") (fun () ->
+            ignore (P.prove ~max_depth:0 false (List.hd boards))) );
   ]
 
 let () =

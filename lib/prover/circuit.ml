@@ -43,8 +43,8 @@ let check (c : 'v t) (i : index) =
           if x <= i then
             invalid_arg
               (Printf.sprintf
-                 "The subformula at index %d references index %d (not later)"
-                 i x);
+                 "The subformula at index %d references index %d (not later)" i
+                 x);
           go x
     end
   in
