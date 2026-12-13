@@ -30,3 +30,120 @@ let rec eval (f : Var.t -> bool) (c : t) (i : index) =
   | Not x ->
       assert (x > i);
       not (eval f c x)
+
+(** Indices of subformulas (not including simple variables or [i] itself) *)
+let subformulas (c : t) (i : index) =
+  let rec go ?(include_self = true) i =
+    assert (0 <= i && i < Array.length c);
+    let head = if include_self then [ i ] else [] in
+    match c.(i) with
+    | Var _ -> []
+    | And (l, r) | Or (l, r) -> List.sort_uniq Int.compare (head @ go l @ go r)
+    | Not x -> List.sort_uniq Int.compare (head @ go x)
+  in
+  go ~include_self:false i
+
+type cnf_literal = Pos of Var.t | Neg of Var.t
+
+type cnf_clause = cnf_literal list
+(** or'ed *)
+
+type cnf = cnf_clause list
+(** and'ed *)
+
+(* let rec iter (f : node -> unit) (c : t) (i : index) =
+  match c.(i) with
+  | Var _ -> ()
+  | And (l, r) *)
+
+module IndexSet = Hashtbl.Make (Int)
+
+(** c <-> ~a expressed in CNF *)
+let tseytin_subexp_not c a : cnf = [ [ Neg c; Neg a ]; [ Pos c; Pos a ] ]
+
+(** c <-> (a /\ b) expressed in CNF *)
+let tseytin_subexp_and c a b : cnf =
+  [ [ Neg a; Neg b; Pos c ]; [ Pos a; Neg c ]; [ Pos b; Neg c ] ]
+
+(** c <-> (a \/ b) expressed in CNF *)
+let tseytin_subexp_or c a b : cnf =
+  [ [ Pos a; Pos b; Neg c ]; [ Neg a; Pos c ]; [ Neg b; Pos c ] ]
+
+(** https://en.wikipedia.org/wiki/Tseytin_transformation *)
+let tseytin (c : t) (i : index) : cnf =
+  let new_vars = IndexSet.create 256 in
+  let get_var_for_expr i =
+    match c.(i) with
+    | Var v -> v
+    | _ -> (
+        match IndexSet.find_opt new_vars i with
+        | Some v -> v
+        | None ->
+            let v = Var.fresh () in
+            IndexSet.add new_vars i v;
+            v)
+  in
+  let rec go i =
+    if IndexSet.mem new_vars i then []
+    else
+      let this_var = get_var_for_expr i in
+      match c.(i) with
+      | Var _ -> []
+      | Not x ->
+          (* HACK *)
+          let x_res = go x in
+          let x_var = get_var_for_expr x in
+          tseytin_subexp_not this_var x_var @ x_res
+      | And (l, r) ->
+          let l_res = go l in
+          let r_res = go r in
+          let l_var = get_var_for_expr l in
+          let r_var = get_var_for_expr r in
+          tseytin_subexp_and this_var l_var r_var @ l_res @ r_res
+      | Or (l, r) ->
+          let l_res = go l in
+          let r_res = go r in
+          let l_var = get_var_for_expr l in
+          let r_var = get_var_for_expr r in
+          tseytin_subexp_or this_var l_var r_var @ l_res @ r_res
+  in
+  let constraint_subexps = go i in
+  let head_var = get_var_for_expr i in
+  [ Pos head_var ] :: constraint_subexps
+
+(** ((p \/ q) /\ r) -> (~s) *)
+let ex1 : t =
+  let p = Var.fresh ()
+  and q = Var.fresh ()
+  and r = Var.fresh ()
+  and s = Var.fresh () in
+  [|
+    Or (1, 7); Not 2; And (3, 6); Or (4, 5); Var p; Var q; Var r; Not 8; Var s;
+  |]
+
+let bools =
+  List.init 16 (fun i ->
+      [| i land 1 = 0; i land 2 = 0; i land 4 = 0; i land 8 = 0 |])
+
+let evalb arr c = eval (fun v -> arr.(v - 2)) c 0
+let imp x y = (not x) || y
+let f p q r s = imp ((p || q) && r) (not s)
+
+let rec for_any = function
+  | [] -> false
+  | true :: _ -> true
+  | false :: tl -> for_any tl
+
+let eval_cnf (f : Var.t -> bool) (c : cnf) =
+  List.for_all
+    (fun cl ->
+      List.map (function Pos v -> f v | Neg v -> not (f v)) cl |> for_any)
+    c
+
+let () =
+  assert (
+    List.for_all
+      (fun arr -> evalb arr ex1 = f arr.(0) arr.(1) arr.(2) arr.(3))
+      bools)
+
+let ex1_cnf = tseytin ex1 0
