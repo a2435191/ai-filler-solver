@@ -17,34 +17,58 @@ let cnot x = Not x
 (* Each index is for something later in the array  *)
 type 'v t = 'v node array
 
-let rec check (c : 'v t) (i : index) =
-  if i < 0 || i >= Array.length c then
-    invalid_arg (Printf.sprintf "Index %d is out of range" i);
-  match c.(i) with
-  | Var _ -> ()
-  | And (l, r) | Or (l, r) ->
-      if l <= i || r <= i then begin
-        let side, j = if l <= i then ("left", l) else ("right", r) in
-        invalid_arg
-          (Printf.sprintf
-             "The %s subformula at index %d references index %d (not later)"
-             side i j)
-      end;
-      check c l;
-      check c r
-  | Not x ->
-      if x <= i then
-        invalid_arg
-          (Printf.sprintf
-             "The subformula at index %d references index %d (not later)" i x);
-      check c x
+(** Checks every node reachable from [i]. Each node is visited once, so this is
+    linear in the size of the circuit even when subcircuits are shared. *)
+let check (c : 'v t) (i : index) =
+  let n = Array.length c in
+  let visited = Array.make n false in
+  let rec go i =
+    if i < 0 || i >= n then
+      invalid_arg (Printf.sprintf "Index %d is out of range" i);
+    if not visited.(i) then begin
+      visited.(i) <- true;
+      match c.(i) with
+      | Var _ -> ()
+      | And (l, r) | Or (l, r) ->
+          if l <= i || r <= i then begin
+            let side, j = if l <= i then ("left", l) else ("right", r) in
+            invalid_arg
+              (Printf.sprintf
+                 "The %s subformula at index %d references index %d (not later)"
+                 side i j)
+          end;
+          go l;
+          go r
+      | Not x ->
+          if x <= i then
+            invalid_arg
+              (Printf.sprintf
+                 "The subformula at index %d references index %d (not later)"
+                 i x);
+          go x
+    end
+  in
+  go i
 
-let rec eval (f : 'v -> bool) (c : 'v t) (i : index) =
-  match c.(i) with
-  | Var v -> f v
-  | And (l, r) -> eval f c l && eval f c r
-  | Or (l, r) -> eval f c l || eval f c r
-  | Not x -> not (eval f c x)
+(** Evaluates the node at [i]. Each node's value is memoized, so this is linear
+    in the size of the circuit even when subcircuits are shared. *)
+let eval (f : 'v -> bool) (c : 'v t) (i : index) =
+  let memo = Array.make (Array.length c) None in
+  let rec go i =
+    match memo.(i) with
+    | Some b -> b
+    | None ->
+        let b =
+          match c.(i) with
+          | Var v -> f v
+          | And (l, r) -> go l && go r
+          | Or (l, r) -> go l || go r
+          | Not x -> not (go x)
+        in
+        memo.(i) <- Some b;
+        b
+  in
+  go i
 
 module IndexSet = Hashtbl.Make (Int)
 
