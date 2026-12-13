@@ -1,10 +1,11 @@
 open Cnf
+open Var
 
 (* Boolean circuit *)
 type index = int
 
-type node =
-  | Var of Var.t
+type 'v node =
+  | Var of 'v
   | And of (index * index)
   | Or of (index * index)
   | Not of index
@@ -15,9 +16,9 @@ let cor l r = Or (l, r)
 let cnot x = Not x
 
 (* Each index is for something later in the array  *)
-type t = node array
+type 'v t = 'v node array
 
-let rec check (c : t) (i : index) =
+let rec check (c : 'v t) (i : index) =
   if i < 0 || i >= Array.length c then
     invalid_arg (Printf.sprintf "Index %d is out of range" i);
   match c.(i) with
@@ -38,7 +39,7 @@ let rec check (c : t) (i : index) =
              "The subformula at index %d references index %d (not later)" i x);
       check c x
 
-let rec eval (f : Var.t -> bool) (c : t) (i : index) =
+let rec eval (f : 'v -> bool) (c : 'v t) (i : index) =
   match c.(i) with
   | Var v -> f v
   | And (l, r) -> eval f c l && eval f c r
@@ -48,18 +49,18 @@ let rec eval (f : Var.t -> bool) (c : t) (i : index) =
 module IndexSet = Hashtbl.Make (Int)
 
 (** c <-> ~a expressed in CNF *)
-let tseytin_subexp_not c a : cnf = [ [ Neg c; Neg a ]; [ Pos c; Pos a ] ]
+let tseytin_subexp_not c a : 'v cnf = [ [ Neg c; Neg a ]; [ Pos c; Pos a ] ]
 
 (** c <-> (a /\ b) expressed in CNF *)
-let tseytin_subexp_and c a b : cnf =
+let tseytin_subexp_and c a b : 'v cnf =
   [ [ Neg a; Neg b; Pos c ]; [ Pos a; Neg c ]; [ Pos b; Neg c ] ]
 
 (** c <-> (a \/ b) expressed in CNF *)
-let tseytin_subexp_or c a b : cnf =
+let tseytin_subexp_or c a b : 'v cnf =
   [ [ Pos a; Pos b; Neg c ]; [ Neg a; Pos c ]; [ Neg b; Pos c ] ]
 
 (** https://en.wikipedia.org/wiki/Tseytin_transformation *)
-let tseytin (c : t) (i : index) : cnf =
+let tseytinm (fresh : unit -> 'v) (c : 'v t) (i : index) : 'v cnf =
   let new_vars = IndexSet.create 256 in
   let get_var_for_expr i =
     match c.(i) with
@@ -68,7 +69,7 @@ let tseytin (c : t) (i : index) : cnf =
         match IndexSet.find_opt new_vars i with
         | Some v -> v
         | None ->
-            let v = Var.fresh () in
+            let v = fresh () in
             IndexSet.add new_vars i v;
             v)
   in
@@ -100,7 +101,7 @@ let tseytin (c : t) (i : index) : cnf =
   [ Pos head_var ] :: constraint_subexps
 
 (** ((p \/ q) /\ r) -> (~s) *)
-let ex1 : t =
+let ex1 : var t =
   let p = Var.fresh ()
   and q = Var.fresh ()
   and r = Var.fresh ()
@@ -110,7 +111,7 @@ let ex1 : t =
   |]
 
 (** (~x1 /\ x2) \/ (x1 /\ ~x2) \/ (~x2 /\ x3) *)
-let ex2 : t =
+let ex2 : var t =
   let x1 = Var.fresh () and x2 = Var.fresh () and x3 = Var.fresh () in
   [|
     Or (1, 10);
@@ -134,7 +135,7 @@ let rec for_any = function
   | true :: _ -> true
   | false :: tl -> for_any tl
 
-let eval_cnf (f : Var.t -> bool) (c : cnf) =
+let eval_cnf (f : 'v -> bool) (c : 'v cnf) =
   List.for_all
     (fun cl ->
       List.map (function Pos v -> f v | Neg v -> not (f v)) cl |> for_any)

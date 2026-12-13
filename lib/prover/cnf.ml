@@ -1,9 +1,9 @@
-type literal = Pos of Var.t | Neg of Var.t
+type 'v literal = Pos of 'v | Neg of 'v
 
-type clause = literal list
+type 'v clause = 'v literal list
 (** or'ed *)
 
-type t = clause list
+type 'v t = 'v clause list
 (** and'ed *)
 
-type cnf = t
+type 'v cnf = 'v t
