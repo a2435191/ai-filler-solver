@@ -84,14 +84,17 @@ let random_board ~rows ~cols ~colors =
     Array.init rows (fun _ -> Array.init cols (fun _ -> Random.int colors))
   in
   let c = board.(rows - 1).(cols - 1) in
-  if board.(0).(0) = c then board.(0).(0) <- (c + 1 + Random.int (colors - 1)) mod colors;
+  if board.(0).(0) = c then
+    board.(0).(0) <- (c + 1 + Random.int (colors - 1)) mod colors;
   board
 
 (** A random sequence of [depth] legal moves *)
 let random_legal_moves ~colors ~depth board =
   let board = ref board in
   Array.init depth (fun p ->
-      let legal = List.filter (Sim.legal ~colors !board) (List.init colors Fun.id) in
+      let legal =
+        List.filter (Sim.legal ~colors !board) (List.init colors Fun.id)
+      in
       let k = List.nth legal (Random.int (List.length legal)) in
       board := Sim.play !board (player_at p) k;
       k)
@@ -109,21 +112,26 @@ let check_against_sim ~colors b (r : result) board (moves : int array) =
     (fun p k ->
       if !all_legal then begin
         let expected = Sim.legal ~colors !state k in
-        Alcotest.(check bool) (Printf.sprintf "legal at ply %d" p) expected (ev r.legal.(p));
-        if expected then state := Sim.play !state (player_at p) k else all_legal := false
+        Alcotest.(check bool)
+          (Printf.sprintf "legal at ply %d" p)
+          expected
+          (ev r.legal.(p));
+        if expected then state := Sim.play !state (player_at p) k
+        else all_legal := false
       end)
     moves;
   if !all_legal then begin
     let check_region name player wires =
       let expected = Sim.region !state player in
       Alcotest.(check (list bool))
-        name
-        (matrix_to_list expected)
+        name (matrix_to_list expected)
         (Dsl.eval_many b f (matrix_to_list wires));
       Alcotest.(check int)
         (name ^ " size") (Sim.size expected)
         (Dsl.Bits.eval b f
-           (match player with Filler.Board.Us -> r.us_size | Filler.Board.Opp -> r.opp_size))
+           (match player with
+           | Filler.Board.Us -> r.us_size
+           | Filler.Board.Opp -> r.opp_size))
     in
     check_region "Us region" Filler.Board.Us r.us_region;
     check_region "Opp region" Filler.Board.Opp r.opp_region
@@ -175,8 +183,12 @@ let small_board_tests =
         let b = Dsl.create () in
         let r = flood_fill b ~colors:3 ~depth:0 board in
         Alcotest.(check int) "no gates" 0 (Dsl.size b);
-        Alcotest.(check int) "Us size" 3 (Dsl.Bits.eval b (fun _ -> assert false) r.us_size);
-        Alcotest.(check int) "Opp size" 4 (Dsl.Bits.eval b (fun _ -> assert false) r.opp_size) );
+        Alcotest.(check int)
+          "Us size" 3
+          (Dsl.Bits.eval b (fun _ -> assert false) r.us_size);
+        Alcotest.(check int)
+          "Opp size" 4
+          (Dsl.Bits.eval b (fun _ -> assert false) r.opp_size) );
   ]
 
 module B = Filler.Board_with_cache
@@ -201,7 +213,8 @@ let full_board_tests =
               |> List.fold_left
                    (fun board (p, k) ->
                      let c = List.nth Filler.Color.all k in
-                     Alcotest.(check bool) "legal in Board" true (BM.is_valid_move board c);
+                     Alcotest.(check bool)
+                       "legal in Board" true (BM.is_valid_move board c);
                      B.move board c (player_at p))
                    (B.of_squares squares)
             in
@@ -224,11 +237,17 @@ let full_board_tests =
       fun () ->
         let colors = Filler.Color.count and depth = 4 in
         let board =
-          Array.map (Array.map Filler.Color.to_enum) (Filler.IO.random_squares ())
+          Array.map
+            (Array.map Filler.Color.to_enum)
+            (Filler.IO.random_squares ())
         in
         let b = Dsl.create () in
         let r = flood_fill b ~colors ~depth board in
-        let out = Dsl.and_ b (Dsl.all b (Array.to_list r.legal)) (Dsl.Bits.ge_int b r.us_size 10) in
+        let out =
+          Dsl.and_ b
+            (Dsl.all b (Array.to_list r.legal))
+            (Dsl.Bits.ge_int b r.us_size 10)
+        in
         match Dsl.compile b out with
         | Dsl.Constant _ -> Alcotest.fail "unexpected constant"
         | Dsl.Circuit c ->
@@ -236,7 +255,8 @@ let full_board_tests =
             let width = color_width colors in
             Array.iter
               (function
-                | Circuit.Var (Us_move (k, i)) | Circuit.Var (Opp_move (k, i)) ->
+                | Circuit.Var (Us_move (k, i)) | Circuit.Var (Opp_move (k, i))
+                  ->
                     Alcotest.(check bool)
                       "move index in range" true
                       (0 <= k && 2 * k < depth && 0 <= i && i < width)
@@ -262,9 +282,12 @@ let encoding_tests =
           "blocks" true
           (blocks
           = [
-              (Filler.Board.Us, [ Us_move (0, 0); Us_move (0, 1); Us_move (0, 2) ]);
-              (Filler.Board.Opp, [ Opp_move (0, 0); Opp_move (0, 1); Opp_move (0, 2) ]);
-              (Filler.Board.Us, [ Us_move (1, 0); Us_move (1, 1); Us_move (1, 2) ]);
+              ( Filler.Board.Us,
+                [ Us_move (0, 0); Us_move (0, 1); Us_move (0, 2) ] );
+              ( Filler.Board.Opp,
+                [ Opp_move (0, 0); Opp_move (0, 1); Opp_move (0, 2) ] );
+              ( Filler.Board.Us,
+                [ Us_move (1, 0); Us_move (1, 1); Us_move (1, 2) ] );
             ]) );
     ( "invalid boards are rejected",
       `Quick,
@@ -273,9 +296,11 @@ let encoding_tests =
           Alcotest.check_raises msg (Invalid_argument msg) (fun () ->
               ignore (flood_fill (Dsl.create ()) ~colors:3 ~depth:1 board))
         in
-        rejects "flood_fill: the corners have the same color" [| [| 0; 1; 0 |] |];
+        rejects "flood_fill: the corners have the same color"
+          [| [| 0; 1; 0 |] |];
         rejects "flood_fill: square (0, 1) has color 3" [| [| 0; 3; 1 |] |];
-        rejects "flood_fill: row 1 has the wrong length" [| [| 0; 1 |]; [| 2 |] |];
+        rejects "flood_fill: row 1 has the wrong length"
+          [| [| 0; 1 |]; [| 2 |] |];
         rejects "flood_fill: the board needs two corners" [| [| 0 |] |] );
   ]
 

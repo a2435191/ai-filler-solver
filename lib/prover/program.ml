@@ -34,9 +34,9 @@
 
 open Dsl
 
-(** Input variables of the circuit. [Us_move (k, i)] is bit [i] of [Us]'s
-    [k]-th move (both from 0), and similarly for [Opp_move]. [Aux] is for
-    variables added later, e.g. by [Circuit.tseytin]. *)
+(** Input variables of the circuit. [Us_move (k, i)] is bit [i] of [Us]'s [k]-th
+    move (both from 0), and similarly for [Opp_move]. [Aux] is for variables
+    added later, e.g. by [Circuit.tseytin]. *)
 type var = Us_move of int * int | Opp_move of int * int | Aux of int
 
 (** Number of bits used to encode a color in [\[0, colors)] (at least 1) *)
@@ -67,8 +67,8 @@ type result = {
   legal : wire array;
       (** [legal.(p)]: ply [p] is legal, given the plies before it: its bits
           encode a color in [\[0, colors)] (so encodings [>= colors] are
-          illegal) that is neither player's current color. Only meaningful
-          when every earlier ply is legal. *)
+          illegal) that is neither player's current color. Only meaningful when
+          every earlier ply is legal. *)
 }
 
 (** The region of the player at [corner] on a board of constant colors *)
@@ -104,9 +104,11 @@ let validate ~colors ~depth (board : int array array) =
   if cols = 0 then invalid_arg "flood_fill: the board has no columns";
   if rows * cols < 2 then invalid_arg "flood_fill: the board needs two corners";
   if depth < 0 then
-    invalid_arg (Printf.sprintf "flood_fill: depth should be >= 0, got %d" depth);
+    invalid_arg
+      (Printf.sprintf "flood_fill: depth should be >= 0, got %d" depth);
   if colors < 1 then
-    invalid_arg (Printf.sprintf "flood_fill: colors should be >= 1, got %d" colors);
+    invalid_arg
+      (Printf.sprintf "flood_fill: colors should be >= 1, got %d" colors);
   Array.iteri
     (fun y row ->
       if Array.length row <> cols then
@@ -127,10 +129,10 @@ let validate ~colors ~depth (board : int array array) =
     [b] is the builder the gates are added to, in place: pass a fresh
     [Dsl.create ()], or a builder that already holds other parts of your
     formula. Every wire in the result belongs to [b], so combine them with
-    further [Dsl] operations on [b] (e.g. legality with [Dsl.Bits.ge_int b
-    result.us_size s]) and then call [Dsl.compile b] on the final wire. Gates
-    are hash-consed, so anything [flood_fill] builds that already exists in
-    [b] is reused rather than duplicated. *)
+    further [Dsl] operations on [b] (e.g. legality with
+    [Dsl.Bits.ge_int b result.us_size s]) and then call [Dsl.compile b] on the
+    final wire. Gates are hash-consed, so anything [flood_fill] builds that
+    already exists in [b] is reused rather than duplicated. *)
 let flood_fill (b : var Dsl.t) ~colors ~depth (board : int array array) : result
     =
   validate ~colors ~depth board;
@@ -149,7 +151,9 @@ let flood_fill (b : var Dsl.t) ~colors ~depth (board : int array array) : result
      only squares outside both regions at the start can ever be captured. So
      this many rounds of growth reach a fixed point on every ply. *)
   let rounds =
-    let count r = Array.fold_left (Array.fold_left (fun n s -> if s then n + 1 else n)) 0 r in
+    let count r =
+      Array.fold_left (Array.fold_left (fun n s -> if s then n + 1 else n)) 0 r
+    in
     (rows * cols)
     - count (initial_region board us_corner)
     - count (initial_region board opp_corner)
@@ -166,9 +170,7 @@ let flood_fill (b : var Dsl.t) ~colors ~depth (board : int array array) : result
     let can_join =
       Array.init rows (fun y ->
           Array.init cols (fun x ->
-              and_ b
-                (not_ b theirs.(y).(x))
-                (Bits.eq_int b move board.(y).(x))))
+              and_ b (not_ b theirs.(y).(x)) (Bits.eq_int b move board.(y).(x))))
     in
     let region = ref mine in
     for _ = 1 to rounds do
@@ -176,16 +178,22 @@ let flood_fill (b : var Dsl.t) ~colors ~depth (board : int array array) : result
       region :=
         Array.init rows (fun y ->
             Array.init cols (fun x ->
-                or_ b r.(y).(x)
-                  (and_ b can_join.(y).(x)
+                or_ b
+                  r.(y).(x)
+                  (and_ b
+                     can_join.(y).(x)
                      (any b
-                        (List.map (fun (y', x') -> r.(y').(x')) (neighbors (y, x)))))))
+                        (List.map
+                           (fun (y', x') -> r.(y').(x'))
+                           (neighbors (y, x)))))))
     done;
     !region
   in
   let legal =
     Array.init depth (fun p ->
-        let move = Bits.vars b ~width (fun i -> List.nth (ply_vars ~colors p) i) in
+        let move =
+          Bits.vars b ~width (fun i -> List.nth (ply_vars ~colors p) i)
+        in
         let legal =
           all b
             [
@@ -203,7 +211,9 @@ let flood_fill (b : var Dsl.t) ~colors ~depth (board : int array array) : result
             opp_color := move);
         legal)
   in
-  let size r = Bits.popcount b (List.concat_map Array.to_list (Array.to_list r)) in
+  let size r =
+    Bits.popcount b (List.concat_map Array.to_list (Array.to_list r))
+  in
   {
     us_region = !us_region;
     opp_region = !opp_region;
