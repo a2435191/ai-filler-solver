@@ -70,8 +70,6 @@ let eval (f : 'v -> bool) (c : 'v t) (i : index) =
   in
   go i
 
-module IndexSet = Hashtbl.Make (Int)
-
 (** c <-> ~a expressed in CNF *)
 let tseytin_subexp_not c a : 'v cnf = [ [ Neg c; Neg a ]; [ Pos c; Pos a ] ]
 
@@ -85,20 +83,20 @@ let tseytin_subexp_or c a b : 'v cnf =
 
 (** https://en.wikipedia.org/wiki/Tseytin_transformation *)
 let tseytin (gen : 'v Vars.gen) (c : 'v t) (i : index) : 'v cnf =
-  let new_vars = IndexSet.create 256 in
+  let new_vars = Array.make (Array.length c) None in
   let get_var_for_expr i =
     match c.(i) with
     | Var v -> v
     | _ -> (
-        match IndexSet.find_opt new_vars i with
+        match new_vars.(i) with
         | Some v -> v
         | None ->
             let v = gen () in
-            IndexSet.add new_vars i v;
+            new_vars.(i) <- Some v;
             v)
   in
   let rec go i =
-    if IndexSet.mem new_vars i then []
+    if Option.is_some new_vars.(i) then []
     else
       let this_var = get_var_for_expr i in
       match c.(i) with
@@ -124,13 +122,5 @@ let tseytin (gen : 'v Vars.gen) (c : 'v t) (i : index) : 'v cnf =
   let head_var = get_var_for_expr i in
   [ Pos head_var ] :: constraint_subexps
 
-let rec for_any = function
-  | [] -> false
-  | true :: _ -> true
-  | false :: tl -> for_any tl
-
 let eval_cnf (f : 'v -> bool) (c : 'v cnf) =
-  List.for_all
-    (fun cl ->
-      List.map (function Pos v -> f v | Neg v -> not (f v)) cl |> for_any)
-    c
+  List.for_all (List.exists (function Pos v -> f v | Neg v -> not (f v))) c
