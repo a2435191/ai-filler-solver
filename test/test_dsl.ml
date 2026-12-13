@@ -1,4 +1,4 @@
-(* Tests for [Prover.Program], the circuit DSL.
+(* Tests for [Prover.Dsl], the circuit DSL.
 
    - Random circuits are built from every gate constructor, reusing earlier
      wires so subcircuits are shared, alongside a reference function computing
