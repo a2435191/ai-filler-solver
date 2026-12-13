@@ -85,7 +85,6 @@ let tseytin (c : t) (i : index) : cnf =
       match c.(i) with
       | Var _ -> []
       | Not x ->
-          (* HACK *)
           let x_res = go x in
           let x_var = get_var_for_expr x in
           tseytin_subexp_not this_var x_var @ x_res
