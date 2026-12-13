@@ -99,15 +99,6 @@ let tseytin (gen : 'v Vars.gen) (c : 'v t) (i : index) : 'v cnf =
   let head_var = get_var_for_expr i in
   [ Pos head_var ] :: constraint_subexps
 
-(** ((p \/ q) /\ r) -> (~s) *)
-let ex1 : string t =
-  let p = "p" and q = "q" and r = "r" and s = "s" in
-  [|
-    Or (1, 7); Not 2; And (3, 6); Or (4, 5); Var p; Var q; Var r; Not 8; Var s;
-  |]
-
-let ex1_cnf = tseytin (Vars.with_prefix "x") ex1 0
-
 let rec for_any = function
   | [] -> false
   | true :: _ -> true
