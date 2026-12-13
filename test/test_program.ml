@@ -6,6 +6,9 @@
      random boards with varying sizes and numbers of colors; and
    - [Filler.Board_with_cache], on random full-size boards.
 
+   The full quantified formula, with [Program.matrix] as its matrix, is also
+   evaluated by brute force and compared with minimax over legal moves.
+
    Regions and sizes are compared only after sequences of legal moves (the
    circuit's outputs are unspecified otherwise); legality is compared at every
    ply whose earlier plies are legal, including on illegal move encodings.
@@ -304,10 +307,106 @@ let encoding_tests =
         rejects "flood_fill: the board needs two corners" [| [| 0 |] |] );
   ]
 
+(* ------------------------------------------------------------------------ *)
+(* The matrix of the quantified formula                                     *)
+(* ------------------------------------------------------------------------ *)
+
+(** The number of squares [Us] can guarantee within [depth - p] more plies
+    from [board], by plain minimax over legal moves *)
+let rec minimax ~colors ~depth board p =
+  if p = depth then Sim.size (Sim.region board Filler.Board.Us)
+  else
+    let values =
+      List.init colors Fun.id
+      |> List.filter (Sim.legal ~colors board)
+      |> List.map (fun k ->
+          minimax ~colors ~depth (Sim.play board (player_at p) k) (p + 1))
+    in
+    match player_at p with
+    | Filler.Board.Us -> List.fold_left max min_int values
+    | Filler.Board.Opp -> List.fold_left min max_int values
+
+(** The truth value of the quantified formula with matrix [out]: every
+    encoding of every ply, existential for [Us] and universal for [Opp] *)
+let brute_force_qbf ~colors ~depth b out =
+  let codes = List.init (1 lsl color_width colors) Fun.id in
+  let moves = Array.make depth 0 in
+  let rec go p =
+    if p = depth then Dsl.eval b (assignment moves) out
+    else
+      let value k =
+        moves.(p) <- k;
+        go (p + 1)
+      in
+      match player_at p with
+      | Filler.Board.Us -> List.exists value codes
+      | Filler.Board.Opp -> List.for_all value codes
+  in
+  go 0
+
+let matrix_tests =
+  [
+    ( "the quantified formula agrees with minimax",
+      `Quick,
+      fun () ->
+        for _ = 1 to 100 do
+          let rows = 1 + Random.int 3 and cols = 2 + Random.int 3 in
+          let colors = 3 + Random.int 2 and depth = Random.int 4 in
+          let board = random_board ~rows ~cols ~colors in
+          let best = minimax ~colors ~depth board 0 in
+          for threshold = best - 1 to best + 1 do
+            let b = Dsl.create () in
+            let out = matrix b ~colors ~depth ~threshold board in
+            Alcotest.(check bool)
+              (Printf.sprintf "threshold %d (best %d)" threshold best)
+              (best >= threshold)
+              (brute_force_qbf ~colors ~depth b out)
+          done
+        done );
+    ( "compiled agrees with matrix",
+      `Quick,
+      fun () ->
+        for _ = 1 to 20 do
+          let colors = 3 + Random.int 3 and depth = 1 + Random.int 4 in
+          let board = random_board ~rows:3 ~cols:4 ~colors in
+          let threshold = 1 + Random.int 12 in
+          let b = Dsl.create () in
+          let out = matrix b ~colors ~depth ~threshold board in
+          let c = compiled ~colors ~depth ~threshold board in
+          for _ = 1 to 20 do
+            let moves =
+              Array.init depth (fun _ -> Random.int (1 lsl color_width colors))
+            in
+            let f = assignment moves in
+            let expected = Dsl.eval b f out in
+            match c with
+            | Dsl.Constant x -> Alcotest.(check bool) "constant" expected x
+            | Dsl.Circuit c ->
+                Alcotest.(check bool) "circuit" expected (Circuit.eval f c 0)
+          done
+        done );
+    ( "depth 0 compiles to a constant",
+      `Quick,
+      fun () ->
+        (* Us's region is {(0, 0)} and nothing can change it *)
+        let board = [| [| 0; 1; 2 |]; [| 2; 0; 1 |] |] in
+        let is_constant x = function
+          | Dsl.Constant y -> x = y
+          | Dsl.Circuit _ -> false
+        in
+        Alcotest.(check bool)
+          "threshold 1" true
+          (is_constant true (compiled ~colors:3 ~depth:0 ~threshold:1 board));
+        Alcotest.(check bool)
+          "threshold 2" true
+          (is_constant false (compiled ~colors:3 ~depth:0 ~threshold:2 board)) );
+  ]
+
 let () =
   Alcotest.run "Program"
     [
       ("small boards", small_board_tests);
       ("full-size boards", full_board_tests);
+      ("matrix", matrix_tests);
       ("encoding", encoding_tests);
     ]
