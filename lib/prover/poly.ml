@@ -16,3 +16,13 @@ let eval (type a) (module F : Prime.Field with type t = a) (f : a t) (x : a) : a
     | c0 :: rest -> go F.(add c0 (mul x acc)) rest
   in
   go F.zero (List.rev f)
+
+(** Like [eval F f 0] *)
+let eval_0 (type a) (module F : Prime.Field with type t = a) : a t -> a =
+  function
+  | [] -> F.zero
+  | c0 :: _ -> c0
+
+(** Like [eval F f 1] *)
+let eval_1 (type a) (module F : Prime.Field with type t = a) : a t -> a =
+  List.fold_left F.add F.zero
