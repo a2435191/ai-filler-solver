@@ -9,11 +9,6 @@ type 'v node =
   | Or of (index * index)
   | Not of index
 
-let cvar v = Var v
-let cand l r = And (l, r)
-let cor l r = Or (l, r)
-let cnot x = Not x
-
 (* Each index is for something later in the array  *)
 type 'v t = 'v node array
 
