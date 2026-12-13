@@ -194,6 +194,10 @@ let compile b (w : wire) : 'v compiled =
       done;
       Circuit circuit
 
+let cnf_of_compiled gen = function
+  | Constant b -> ((if b then Circuit.cnf_true else Circuit.cnf_false), [||])
+  | Circuit c -> Circuit.tseytin gen c 0
+
 (* ------------------------------------------------------------------------ *)
 (* Unsigned bit vectors                                                     *)
 (* ------------------------------------------------------------------------ *)
