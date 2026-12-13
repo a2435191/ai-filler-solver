@@ -51,11 +51,6 @@ type cnf_clause = cnf_literal list
 type cnf = cnf_clause list
 (** and'ed *)
 
-(* let rec iter (f : node -> unit) (c : t) (i : index) =
-  match c.(i) with
-  | Var _ -> ()
-  | And (l, r) *)
-
 module IndexSet = Hashtbl.Make (Int)
 
 (** c <-> ~a expressed in CNF *)
