@@ -108,27 +108,6 @@ let ex1 : string t =
 
 let ex1_cnf = tseytin (Vars.with_prefix "x") ex1 0
 
-(** (~x1 /\ x2) \/ (x1 /\ ~x2) \/ (~x2 /\ x3) *)
-let ex2 : string t =
-  [|
-    Or (1, 10);
-    Or (2, 6);
-    And (3, 5);
-    Not 4;
-    Var "x1";
-    Var "x2";
-    And (7, 8);
-    Var "x1";
-    Not 9;
-    Var "x2";
-    And (11, 13);
-    Not 12;
-    Var "x2";
-    Var "x3";
-  |]
-
-let ex2_cnf = tseytin (Vars.with_prefix "gate") ex2 0
-
 let rec for_any = function
   | [] -> false
   | true :: _ -> true
