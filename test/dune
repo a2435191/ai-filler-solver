@@ -14,6 +14,6 @@
  (libraries filler prover alcotest))
 
 (test
- (name test_program)
- (modules test_program)
+ (name test_dsl)
+ (modules test_dsl)
  (libraries prover alcotest))
