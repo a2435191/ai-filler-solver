@@ -1,5 +1,4 @@
 open Cnf
-open Var
 
 (* Boolean circuit *)
 type index = int
@@ -60,7 +59,7 @@ let tseytin_subexp_or c a b : 'v cnf =
   [ [ Pos a; Pos b; Neg c ]; [ Neg a; Pos c ]; [ Neg b; Pos c ] ]
 
 (** https://en.wikipedia.org/wiki/Tseytin_transformation *)
-let tseytin (fresh : unit -> 'v) (c : 'v t) (i : index) : 'v cnf =
+let tseytin (gen : 'v Vars.gen) (c : 'v t) (i : index) : 'v cnf =
   let new_vars = IndexSet.create 256 in
   let get_var_for_expr i =
     match c.(i) with
@@ -69,7 +68,7 @@ let tseytin (fresh : unit -> 'v) (c : 'v t) (i : index) : 'v cnf =
         match IndexSet.find_opt new_vars i with
         | Some v -> v
         | None ->
-            let v = fresh () in
+            let v = gen () in
             IndexSet.add new_vars i v;
             v)
   in
@@ -107,14 +106,7 @@ let ex1 : string t =
     Or (1, 7); Not 2; And (3, 6); Or (4, 5); Var p; Var q; Var r; Not 8; Var s;
   |]
 
-let prefix_vars pre ?(start = 1) =
-  let cntr = ref start in
-  fun () ->
-    let out = pre ^ string_of_int !cntr in
-    incr cntr;
-    out
-
-let ex1_cnf = tseytin (prefix_vars "x") ex1 0
+let ex1_cnf = tseytin (Vars.with_prefix "x") ex1 0
 
 (** (~x1 /\ x2) \/ (x1 /\ ~x2) \/ (~x2 /\ x3) *)
 let ex2 : string t =
@@ -135,7 +127,7 @@ let ex2 : string t =
     Var "x3";
   |]
 
-let ex2_cnf = tseytin (prefix_vars "gate") ex2 0
+let ex2_cnf = tseytin (Vars.with_prefix "gate") ex2 0
 
 let rec for_any = function
   | [] -> false
