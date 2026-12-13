@@ -1,51 +1,58 @@
-module Map = Map.Make (struct
+(** Maps from variables to their values *)
+module Var_map = Map.Make (struct
   type t = Program.var
 
   let compare = compare
 end)
 
 module Prover (F : Prime.Field) = struct
-  type operator = Fixed of F.t | Exists | Forall | Linearize
+  (** An operator applied to the arithmetized matrix. [Exists] and [Forall]
+      quantify their variable over [{0, 1}], as [1 - (1 - f0)(1 - f1)] and
+      [f0 * f1] respectively; [Linearize] is the linearization (degree
+      reduction) operator [R], [(1 - x) f0 + x f1], for a variable [x] that is
+      already bound. *)
+  type operator = Exists | Forall | Linearize
 
   exception Unbound of Program.var
+  (** A variable of the matrix, or one being linearized, has no value *)
 
-  exception Linearize_exc of Program.var * F.t
-  (** A variable is not 0 or 1 but some other value *)
+  (** [prover_eval assignment ops matrix] evaluates [O_1 ... O_k Phi] at
+      [assignment], where [ops] is [O_1, ..., O_k] (outermost first) and [Phi]
+      is the arithmetization of [matrix]. [assignment] gives the current values
+      of the variables bound by earlier rounds of the protocol; every other
+      variable must be quantified in [ops].
 
-  (** The prover evaluates the multilinear extension of the CNF formula (with
-      quantifiers, so either the product for forall or 1-(1-x)(1-y) for exists),
-      not treating the large, terminal block of auxiliary variables (exists) in
-      any special way (i.e. this follows the normal sumcheck protocol). This
-      makes the prover very slow. *)
-  let prover_eval prefix (matrix : Program.var Cnf.t) =
-    let rec go mapping prefix =
-      let insert v x = Map.add v x mapping in
-      let get_bound v =
-        match Map.find_opt v mapping with
+      This is the naive prover: it does not treat the large, innermost block of
+      auxiliary (exists) variables specially, so it takes time exponential in
+      the number of variables. [Linearize] of a variable whose value is 0 or 1
+      is the identity, so it is evaluated without branching. *)
+  let prover_eval (assignment : F.t Var_map.t)
+      (ops : (operator * Program.var) list) (matrix : Program.var Cnf.t) : F.t
+      =
+    let rec go assignment ops =
+      let with_value v x = Var_map.add v x assignment in
+      let value v =
+        match Var_map.find_opt v assignment with
         | Some x -> x
         | None -> raise (Unbound v)
       in
-      match prefix with
-      | [] -> Cnf.poly_eval (module F) matrix get_bound
-      | (Fixed x, v) :: tl -> go (insert v x) tl
-      | (Exists, v) :: tl ->
-          let f0 = go (insert v F.zero) tl and f1 = go (insert v F.one) tl in
+      match ops with
+      | [] -> Cnf.poly_eval (module F) matrix value
+      | (Exists, v) :: rest ->
+          let f0 = go (with_value v F.zero) rest
+          and f1 = go (with_value v F.one) rest in
           F.(Infix.(one - ((one - f0) * (one - f1))))
-      | (Forall, v) :: tl ->
-          let f0 = go (insert v F.zero) tl and f1 = go (insert v F.one) tl in
+      | (Forall, v) :: rest ->
+          let f0 = go (with_value v F.zero) rest
+          and f1 = go (with_value v F.one) rest in
           F.mul f0 f1
-      | (Linearize, v) :: tl ->
-          (* Invariant: I can't linearize an unbound variable. *)
-          (* For efficiency, only compute f0 and f1 as needed *)
-          (* Want to return f0 + x_i * (f1 - f0) *)
-          let x_i = get_bound v in
-          if F.is_zero x_i then
-            let f0 = go (insert v F.zero) tl in
-            f0
-          else if F.equal x_i F.one then
-            let f1 = go (insert v F.one) tl in
-            f1
-          else raise (Linearize_exc (v, x_i))
+      | (Linearize, v) :: rest ->
+          let x = value v in
+          if F.is_zero x || F.is_one x then go assignment rest
+          else
+            let f0 = go (with_value v F.zero) rest
+            and f1 = go (with_value v F.one) rest in
+            F.(Infix.(f0 + (x * (f1 - f0))))
     in
-    go Map.empty prefix
+    go assignment ops
 end
