@@ -1,3 +1,5 @@
+open Cnf
+
 (* Boolean circuit *)
 type index = int
 
@@ -42,14 +44,6 @@ let rec eval (f : Var.t -> bool) (c : t) (i : index) =
   | And (l, r) -> eval f c l && eval f c r
   | Or (l, r) -> eval f c l || eval f c r
   | Not x -> not (eval f c x)
-
-type cnf_literal = Pos of Var.t | Neg of Var.t
-
-type cnf_clause = cnf_literal list
-(** or'ed *)
-
-type cnf = cnf_clause list
-(** and'ed *)
 
 module IndexSet = Hashtbl.Make (Int)
 
