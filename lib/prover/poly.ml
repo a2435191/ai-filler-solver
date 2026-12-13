@@ -1,17 +1,18 @@
-(* Univariate polynomials, represented as a list of coefficients *)
+(* Univariate polynomials over a prime field, represented as a list of
+   coefficients. Functions take the field as a first-class module, e.g.
+   [Poly.eval (module F) f x] after [let module F = (val Prime.field p)]. *)
 
-type t = int list
+type 'a t = 'a list
 (** Polynomial coefficients. Starts with the x^0 (constant) coefficient if not
     empty. *)
-
-(* TODO: do this in a field and with really big numbers. *)
 
 (** Evaluate [f] at [x]. See [Cnf.poly_eval] for a version that does this for
     the polynomial extension from a CNF, without actually computing the
     coefficients of the CNF. *)
-let rec eval (f : t) x =
+let eval (type a) (module F : Prime.Field with type t = a) (f : a t) (x : a) : a
+    =
   let rec go acc = function
     | [] -> acc
-    | c0 :: rest -> go (c0 + (x * acc)) rest
+    | c0 :: rest -> go F.(add c0 (mul x acc)) rest
   in
-  go 0 (List.rev f)
+  go F.zero (List.rev f)
