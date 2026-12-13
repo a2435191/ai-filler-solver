@@ -1,9 +1,10 @@
 (* The Filler game as a Boolean circuit.
 
-   [flood_fill] builds, in a [Dsl] builder, a circuit whose inputs are the
-   players' moves for a fixed number of plies and whose outputs are the
-   resulting regions and their sizes, together with a legality wire for each
-   ply. The board itself is a constant, so it is folded into the circuit.
+   [flood_fill b ...] adds gates to the [Dsl] builder [b] (mutating it) for a
+   circuit whose inputs are the players' moves for a fixed number of plies,
+   and returns wires of [b] for its outputs: the resulting regions and their
+   sizes, and a legality wire for each ply. The board itself is a constant, so
+   it is folded into the circuit.
 
    Conventions (matching [Filler.Board]):
    - [board.(y).(x)] is the color of row [y], column [x], an integer in
@@ -64,8 +65,10 @@ type result = {
   us_size : Bits.t;  (** Number of squares in [Us]'s region at the end *)
   opp_size : Bits.t;  (** The same for [Opp] *)
   legal : wire array;
-      (** [legal.(p)]: ply [p] is legal, given the plies before it. Only
-          meaningful when every earlier ply is legal. *)
+      (** [legal.(p)]: ply [p] is legal, given the plies before it: its bits
+          encode a color in [\[0, colors)] (so encodings [>= colors] are
+          illegal) that is neither player's current color. Only meaningful
+          when every earlier ply is legal. *)
 }
 
 (** The region of the player at [corner] on a board of constant colors *)
@@ -119,7 +122,15 @@ let validate ~colors ~depth (board : int array array) =
     invalid_arg "flood_fill: the corners have the same color"
 
 (** Build the circuit for [depth] plies of Filler on [board] with [colors]
-    colors. See the top of this file for the conventions. *)
+    colors. See the top of this file for the conventions.
+
+    [b] is the builder the gates are added to, in place: pass a fresh
+    [Dsl.create ()], or a builder that already holds other parts of your
+    formula. Every wire in the result belongs to [b], so combine them with
+    further [Dsl] operations on [b] (e.g. legality with [Dsl.Bits.ge_int b
+    result.us_size s]) and then call [Dsl.compile b] on the final wire. Gates
+    are hash-consed, so anything [flood_fill] builds that already exists in
+    [b] is reused rather than duplicated. *)
 let flood_fill (b : var Dsl.t) ~colors ~depth (board : int array array) : result
     =
   validate ~colors ~depth board;
