@@ -15,21 +15,30 @@ let cnot x = Not x
 (* Each index is for something later in the array  *)
 type t = node array
 
+let rec check (c : t) (i : index) =
+  if i < 0 || i >= Array.length c then
+    invalid_arg (Printf.sprintf "Index %d is out of range" i);
+  match c.(i) with
+  | Var _ -> ()
+  | And (l, r) | Or (l, r) ->
+      if l <= i || r <= i then
+        invalid_arg
+          (Printf.sprintf
+             "The %s subformula at index %d references index %d (not later)"
+             (if l <= i then "left" else "right")
+             i l)
+  | Not x ->
+      if x <= i then
+        invalid_arg
+          (Printf.sprintf
+             "The subformula at index %d references index %d (not later)" i x)
+
 let rec eval (f : Var.t -> bool) (c : t) (i : index) =
-  assert (0 <= i && i < Array.length c);
   match c.(i) with
   | Var v -> f v
-  | And (l, r) ->
-      assert (l > i);
-      assert (r > i);
-      eval f c l && eval f c r
-  | Or (l, r) ->
-      assert (l > i);
-      assert (r > i);
-      eval f c l || eval f c r
-  | Not x ->
-      assert (x > i);
-      not (eval f c x)
+  | And (l, r) -> eval f c l && eval f c r
+  | Or (l, r) -> eval f c l || eval f c r
+  | Not x -> not (eval f c x)
 
 (** Indices of subformulas (not including simple variables or [i] itself) *)
 let subformulas (c : t) (i : index) =
