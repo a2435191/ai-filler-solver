@@ -23,12 +23,13 @@ let rec check (c : 'v t) (i : index) =
   match c.(i) with
   | Var _ -> ()
   | And (l, r) | Or (l, r) ->
-      if l <= i || r <= i then
+      if l <= i || r <= i then begin
+        let side, j = if l <= i then ("left", l) else ("right", r) in
         invalid_arg
           (Printf.sprintf
              "The %s subformula at index %d references index %d (not later)"
-             (if l <= i then "left" else "right")
-             i l);
+             side i j)
+      end;
       check c l;
       check c r
   | Not x ->
