@@ -11,8 +11,8 @@
 (** A finite field with prime characteristic *)
 module type Field = sig
   type t
-  (** Field elements. Abstract, so plain integers (or elements of a field with
-      a different [p]) can't be mixed in by mistake. *)
+  (** Field elements. Abstract, so plain integers (or elements of a field with a
+      different [p]) can't be mixed in by mistake. *)
 
   val p : Z.t
   (** prime characteristic of the field *)
@@ -54,15 +54,15 @@ module type Field = sig
   val is_zero : t -> bool
 
   val random : ?rng:Random.State.t -> unit -> t
-  (** A uniformly random element, e.g. for a verifier's challenge. Uses
-      [Random] (or [rng]), so it is not cryptographically secure. *)
+  (** A uniformly random element, e.g. for a verifier's challenge. Uses [Random]
+      (or [rng]), so it is not cryptographically secure. *)
 
   val to_string : t -> string
   val pp : Format.formatter -> t -> unit
 
   (** Operators for use with a local open, e.g. [F.Infix.(a * b + one)]. They
-      shadow the integer and float operators of the same names inside the
-      open, including [( = )] and [( <> )]. *)
+      shadow the integer and float operators of the same names inside the open,
+      including [( = )] and [( <> )]. *)
   module Infix : sig
     val ( + ) : t -> t -> t
     val ( - ) : t -> t -> t
@@ -120,10 +120,10 @@ end) : Field = struct
   end
 end
 
-(** The field of integers modulo [p]. Raises [Invalid_argument] if [p] is
-    less than 2 or (with [check], the default) if [p] fails a probabilistic
-    primality test. Pass [~check:false] for primes known in advance, such as
-    the results of [prime_gt_two_pow], where testing a huge [p] would be slow. *)
+(** The field of integers modulo [p]. Raises [Invalid_argument] if [p] is less
+    than 2 or (with [check], the default) if [p] fails a probabilistic primality
+    test. Pass [~check:false] for primes known in advance, such as the results
+    of [prime_gt_two_pow], where testing a huge [p] would be slow. *)
 let field ?(check = true) p : (module Field) =
   if Z.lt p (Z.of_int 2) then
     invalid_arg (Printf.sprintf "Prime.field: %s < 2" (Z.to_string p));
