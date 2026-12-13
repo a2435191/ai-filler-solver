@@ -60,7 +60,7 @@ let tseytin_subexp_or c a b : 'v cnf =
   [ [ Pos a; Pos b; Neg c ]; [ Neg a; Pos c ]; [ Neg b; Pos c ] ]
 
 (** https://en.wikipedia.org/wiki/Tseytin_transformation *)
-let tseytinm (fresh : unit -> 'v) (c : 'v t) (i : index) : 'v cnf =
+let tseytin (fresh : unit -> 'v) (c : 'v t) (i : index) : 'v cnf =
   let new_vars = IndexSet.create 256 in
   let get_var_for_expr i =
     match c.(i) with
@@ -101,34 +101,41 @@ let tseytinm (fresh : unit -> 'v) (c : 'v t) (i : index) : 'v cnf =
   [ Pos head_var ] :: constraint_subexps
 
 (** ((p \/ q) /\ r) -> (~s) *)
-let ex1 : var t =
-  let p = Var.fresh ()
-  and q = Var.fresh ()
-  and r = Var.fresh ()
-  and s = Var.fresh () in
+let ex1 : string t =
+  let p = "p" and q = "q" and r = "r" and s = "s" in
   [|
     Or (1, 7); Not 2; And (3, 6); Or (4, 5); Var p; Var q; Var r; Not 8; Var s;
   |]
 
+let prefix_vars pre ?(start = 1) =
+  let cntr = ref start in
+  fun () ->
+    let out = pre ^ string_of_int !cntr in
+    incr cntr;
+    out
+
+let ex1_cnf = tseytin (prefix_vars "x") ex1 0
+
 (** (~x1 /\ x2) \/ (x1 /\ ~x2) \/ (~x2 /\ x3) *)
-let ex2 : var t =
-  let x1 = Var.fresh () and x2 = Var.fresh () and x3 = Var.fresh () in
+let ex2 : string t =
   [|
     Or (1, 10);
     Or (2, 6);
     And (3, 5);
     Not 4;
-    Var x1;
-    Var x2;
+    Var "x1";
+    Var "x2";
     And (7, 8);
-    Var x1;
+    Var "x1";
     Not 9;
-    Var x2;
+    Var "x2";
     And (11, 13);
     Not 12;
-    Var x2;
-    Var x3;
+    Var "x2";
+    Var "x3";
   |]
+
+let ex2_cnf = tseytin (prefix_vars "gate") ex2 0
 
 let rec for_any = function
   | [] -> false
