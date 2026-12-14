@@ -34,7 +34,13 @@ module Make (F : Prime.Field) = struct
       [assignment], which fixes every variable *)
   let check_final ~(matrix : Program.var Cnf.t)
       ~(assignment : F.t Protocol.Var_map.t) ~(claim : F.t) : bool =
-    assert false
+    let computed =
+      Cnf.poly_eval
+        (module F)
+        matrix
+        (fun v -> Protocol.Var_map.find v assignment)
+    in
+    F.equal computed claim
 
   let verifier : I.verifier = { check_initial; check_round; check_final }
 end
