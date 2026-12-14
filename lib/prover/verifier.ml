@@ -18,7 +18,17 @@ module Make (F : Prime.Field) = struct
       value in [assignment] is the one it was fixed to before this round. *)
   let check_round ~(op : I.S.P.operator) ~(var : Program.var) ~(degree : int)
       ~(assignment : F.t Protocol.Var_map.t) ~(claim : F.t) (g : Pf.t) : bool =
-    assert false
+    if List.length g > degree then false
+    else
+      let g0 = Pf.eval_0 g and g1 = Pf.eval_1 g in
+
+      (* same as the notes *)
+      match op with
+      | I.S.P.Forall -> F.(equal (mul g0 g1) claim)
+      | Exists -> F.(equal Infix.(one - ((one - g0) * (one - g1))) claim)
+      | Linearize ->
+          let a = Protocol.Var_map.find var assignment in
+          F.(equal Infix.(g0 + (a * (g1 - g0))) claim)
 
   (** Check the last claim against the arithmetized [matrix] at the final
       [assignment], which fixes every variable *)
