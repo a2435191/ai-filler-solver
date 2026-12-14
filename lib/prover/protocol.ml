@@ -74,12 +74,39 @@ module Naive (F : Prime.Field) : P with module F = F = struct
     go assignment ops
 end
 
-(** The faster prover. TODO: treat the innermost block of auxiliary
-    variables specially. *)
+(** The faster prover. TODO: treat the innermost block of auxiliary variables
+    specially. *)
 module Fast (F : Prime.Field) : P with module F = F = struct
   module F = F
 
   let eval (assignment : F.t Var_map.t) (ops : (operator * Program.var) list)
       (matrix : Program.var Cnf.t) : F.t =
-    assert false
+    let rec go assignment ops =
+      let with_value v x = Var_map.add v x assignment in
+      let value v =
+        match Var_map.find_opt v assignment with
+        | Some x -> x
+        | None -> raise (Unbound v)
+      in
+      match ops with
+      | [] -> Cnf.poly_eval (module F) matrix value
+      | (Exists, Program.Aux v) :: rest -> assert false (* TODO *)
+      | (Exists, v) :: rest ->
+          let f0 = go (with_value v F.zero) rest
+          and f1 = go (with_value v F.one) rest in
+          F.(Infix.(one - ((one - f0) * (one - f1))))
+      | (Forall, v) :: rest ->
+          let f0 = go (with_value v F.zero) rest
+          and f1 = go (with_value v F.one) rest in
+          F.mul f0 f1
+      | (Linearize, v) :: rest ->
+          let x_i = value v in
+          (* if x_i = 0, then R_(x_i) f(x) = f(x), and ditto for x_i = 1  *)
+          if F.is_zero x_i || F.is_one x_i then go assignment rest
+          else
+            let f0 = go (with_value v F.zero) rest
+            and f1 = go (with_value v F.one) rest in
+            F.(Infix.(f0 + (x_i * (f1 - f0))))
+    in
+    go assignment ops
 end
