@@ -76,7 +76,7 @@ let random_instance n : S.instance =
   in
   let quantified =
     List.map
-      (fun v -> ((if Random.bool () then S.P.Exists else S.P.Forall), v))
+      (fun v -> ((if Random.bool () then Protocol.Exists else Forall), v))
       vars
   in
   let ops = Array.of_list (S.operators quantified) in
@@ -102,8 +102,7 @@ let setup_tests =
       `Quick,
       fun () ->
         let ops =
-          S.operators
-            [ (S.P.Exists, x 0); (S.P.Forall, x 1); (S.P.Exists, x 2) ]
+          S.operators [ (Protocol.Exists, x 0); (Forall, x 1); (Exists, x 2) ]
         in
         Alcotest.(check bool)
           "ops" true

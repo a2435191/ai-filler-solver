@@ -15,7 +15,7 @@
 module Make (F : Prime.Field) = struct
   module P = Protocol.Prover (F)
 
-  type op = P.operator * Program.var
+  type op = Protocol.operator * Program.var
 
   type instance = {
     matrix : Program.var Cnf.t;  (** The Tseitin CNF of [Program.matrix] *)
@@ -29,13 +29,13 @@ module Make (F : Prime.Field) = struct
 
   (** The operator list for the quantified variables [vars] (outermost first,
       with their quantifiers) *)
-  let operators (vars : (P.operator * Program.var) list) : op list =
+  let operators (vars : (Protocol.operator * Program.var) list) : op list =
     List.concat
       (List.mapi
          (fun k q ->
            q
            :: List.map
-                (fun (_, v) -> (P.Linearize, v))
+                (fun (_, v) -> (Protocol.Linearize, v))
                 (List.filteri (fun j _ -> j <= k) vars))
          vars)
 
@@ -71,13 +71,13 @@ module Make (F : Prime.Field) = struct
     for i = n - 1 downto 0 do
       quantifier_after.(i) <-
         (quantifier_after.(i + 1)
-        || match fst ops.(i) with P.Linearize -> false | _ -> true)
+        || match fst ops.(i) with Protocol.Linearize -> false | _ -> true)
     done;
     Array.mapi
       (fun i (op, v) ->
         match op with
-        | P.Exists | P.Forall -> 1
-        | P.Linearize -> if quantifier_after.(i + 1) then 2 else occurrences v)
+        | Protocol.Exists | Forall -> 1
+        | Linearize -> if quantifier_after.(i + 1) then 2 else occurrences v)
       ops
 
   (** The instance for "[Us] can capture at least [threshold] squares in [depth]
@@ -87,8 +87,8 @@ module Make (F : Prime.Field) = struct
     let matrix, mapping = Dsl.cnf_of_compiled (Program.aux_gen ()) compiled in
     let blocks = Program.quantifier_blocks ~colors ~depth in
     let quantifier = function
-      | Filler.Board.Us -> P.Exists
-      | Filler.Board.Opp -> P.Forall
+      | Filler.Board.Us -> Protocol.Exists
+      | Filler.Board.Opp -> Forall
     in
     let moves = List.concat_map snd blocks in
     let aux = Array.to_list mapping |> List.filter_map Fun.id in
@@ -96,7 +96,7 @@ module Make (F : Prime.Field) = struct
       List.concat_map
         (fun (player, vs) -> List.map (fun v -> (quantifier player, v)) vs)
         blocks
-      @ List.map (fun v -> (P.Exists, v)) aux
+      @ List.map (fun v -> (Protocol.Exists, v)) aux
     in
     let ops = Array.of_list (operators vars) in
     { matrix; moves; aux; ops; degrees = degree_bounds matrix ops }

@@ -5,14 +5,14 @@ module Var_map = Map.Make (struct
   let compare = compare
 end)
 
-module Prover (F : Prime.Field) = struct
-  (** An operator applied to the arithmetized matrix. [Exists] and [Forall]
-      quantify their variable over [{0, 1}], as [1 - (1 - f0)(1 - f1)] and
-      [f0 * f1] respectively; [Linearize] is the linearization (degree
-      reduction) operator [R], [(1 - x) f0 + x f1], for a variable [x] that is
-      already bound. *)
-  type operator = Exists | Forall | Linearize
+(** An operator applied to the arithmetized matrix. [Exists] and [Forall]
+    quantify their variable over [{0, 1}], as [1 - (1 - f0)(1 - f1)] and
+    [f0 * f1] respectively; [Linearize] is the linearization (degree reduction)
+    operator [R], [(1 - x) f0 + x f1], for a variable [x] that is already bound.
+*)
+type operator = Exists | Forall | Linearize
 
+module Prover (F : Prime.Field) = struct
   exception Unbound of Program.var
   (** A variable of the matrix, or one being linearized, has no value *)
 

@@ -16,7 +16,7 @@ module Make (F : Prime.Field) = struct
       expression is supposed to have at the current [assignment]: the values of
       the variables fixed by earlier rounds. For a [Linearize] round, [var]'s
       value in [assignment] is the one it was fixed to before this round. *)
-  let check_round ~(op : I.S.P.operator) ~(var : Program.var) ~(degree : int)
+  let check_round ~(op : Protocol.operator) ~(var : Program.var) ~(degree : int)
       ~(assignment : F.t Protocol.Var_map.t) ~(claim : F.t) (g : Pf.t) : bool =
     if Pf.degree g > degree then false
     else
@@ -24,7 +24,7 @@ module Make (F : Prime.Field) = struct
 
       (* same as the notes *)
       match op with
-      | I.S.P.Forall -> F.(equal (mul g0 g1) claim)
+      | Protocol.Forall -> F.(equal (mul g0 g1) claim)
       | Exists -> F.(equal Infix.(one - ((one - g0) * (one - g1))) claim)
       | Linearize ->
           let a = Protocol.Var_map.find var assignment in

@@ -64,23 +64,23 @@ module Make (F : Prime.Field) = struct
     if Int.equal degree 0 then
       (* g is a constant v, with g(0) = g(1) = v *)
       match op with
-      | S.P.Linearize -> [ claim ]
-      | S.P.Forall | S.P.Exists -> g
+      | Protocol.Linearize -> [ claim ]
+      | Forall | Exists -> g
     else
       match op with
-      | S.P.Exists ->
+      | Protocol.Exists ->
           (* 1 - (1 - g0)(1 - g1) = claim *)
           if nonzero (F.one - g1) then
             shift0 (F.one - ((F.one - claim) / (F.one - g1)) - g0)
           else if nonzero (F.one - g0) then
             shift1 (F.one - ((F.one - claim) / (F.one - g0)) - g1)
           else g
-      | S.P.Forall ->
+      | Forall ->
           (* g0 g1 = claim *)
           if nonzero g1 then shift0 ((claim / g1) - g0)
           else if nonzero g0 then shift1 ((claim / g0) - g1)
           else g
-      | S.P.Linearize ->
+      | Linearize ->
           (* (1 - a) g0 + a g1 = claim *)
           if nonzero (F.one - a) then
             shift0 (((claim - (a * g1)) / (F.one - a)) - g0)

@@ -23,7 +23,7 @@ module Make (F : Prime.Field) = struct
   type verifier = {
     check_initial : F.t -> bool;
     check_round :
-      op:S.P.operator ->
+      op:Protocol.operator ->
       var:Program.var ->
       degree:int ->
       assignment:F.t Protocol.Var_map.t ->
