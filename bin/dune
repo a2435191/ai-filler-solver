@@ -13,3 +13,8 @@
  (name profile)
  (modules profile)
  (libraries filler unix))
+
+(executable
+ (name run_protocol)
+ (modules run_protocol)
+ (libraries prover zarith))
