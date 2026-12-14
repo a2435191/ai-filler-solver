@@ -1,7 +1,5 @@
-(* Univariate polynomials over a prime field, represented as a list of
-   coefficients. Functions take the field as a first-class module, e.g.
-   [Poly.eval (module F) f x] after [let module F = (val Prime.field p)]. *)
-
+(** Univariate polynomials over a prime field, represented as a list of
+    coefficients.. *)
 module Field (F : Prime.Field) = struct
   type t = F.t list
   (** Polynomial coefficients. Starts with the x^0 (constant) coefficient if not
@@ -17,10 +15,10 @@ module Field (F : Prime.Field) = struct
     in
     go F.zero (List.rev f)
 
-  (** Like [eval F f 0] *)
+  (** Like [eval f 0] *)
   let eval_0 : t -> F.t = function [] -> F.zero | c0 :: _ -> c0
 
-  (** Like [eval F f 1] *)
+  (** Like [eval f 1] *)
   let eval_1 : t -> F.t = List.fold_left F.add F.zero
 
   let rec add l r =
