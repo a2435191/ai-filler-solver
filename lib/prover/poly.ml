@@ -60,6 +60,7 @@ module Field (F : Prime.Field) = struct
               (* (x - x_i) * u(x) (applied elementwise) *)
               (* x * u(x) *)
               let l = sub (F.zero :: u) (List.map (F.mul x_i) u)
+              (* (x - x_(i+d)) * v(x) *)
               and r = sub (F.zero :: v) (List.map (F.mul x_i_add_d) v) in
               let numerator = sub l r in
               List.map (fun n -> F.div n denominator) numerator
