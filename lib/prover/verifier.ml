@@ -9,7 +9,7 @@ module Make (F : Prime.Field) = struct
   module Pf = Poly.Field (F)
 
   (** Check the prover's initial claim, the value of the whole expression *)
-  let check_initial (claim : F.t) : bool = assert false
+  let check_initial (claim : F.t) : bool = F.is_one claim
 
   (** Check the prover's message [g] in a round with operator [op] on variable
       [var]. [g] should have degree at most [degree]. [claim] is the value the
