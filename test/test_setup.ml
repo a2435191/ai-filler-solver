@@ -186,9 +186,7 @@ let interaction_tests =
       fun () ->
         let inst = random_instance 3 in
         let log = ref [] in
-        (* stand-in for interpolation: any list of the right length *)
-        let interpolate values = values in
-        let r = I.run ~interpolate ~verifier:(recording_verifier log) inst in
+        let r = I.run ~verifier:(recording_verifier log) inst in
         Alcotest.(check bool) "accepted" true (r.outcome = I.Accepted);
         Alcotest.(check int) "rounds" (S.rounds inst) r.rounds;
         Alcotest.(check bool)
@@ -213,11 +211,11 @@ let interaction_tests =
                 !calls < 3);
           }
         in
-        let r = I.run ~interpolate:Fun.id ~verifier inst in
+        let r = I.run ~verifier inst in
         Alcotest.(check bool) "rejected at round 2" true (r.outcome = I.Rejected_round 2);
         Alcotest.(check int) "check_round calls" 3 !calls;
         let r =
-          I.run ~interpolate:Fun.id
+          I.run
             ~verifier:{ (recording_verifier (ref [])) with check_initial = (fun _ -> false) }
             inst
         in

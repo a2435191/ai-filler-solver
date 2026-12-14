@@ -1,10 +1,9 @@
 (* Running the protocol: the honest prover from [Setup] against a verifier,
    with the verifier's challenges drawn at random.
 
-   The verifier's checks and the conversion from sample values to
-   coefficients are passed in, as [verifier] and [interpolate]:
-   - [interpolate values] turns the values of a polynomial at
-     [0, 1, ..., d] into its coefficients;
+   The honest prover's messages are interpolated from their values at
+   [0, 1, ..., d] with [Poly.Field.of_sample_points]. The verifier's checks
+   are passed in as [verifier]:
    - [verifier.check_initial claim] checks the prover's initial claim;
    - [verifier.check_round] checks round [i]'s message, given the round's
      operator and variable, the degree bound, the current values of the
@@ -52,18 +51,18 @@ module Make (F : Prime.Field) = struct
   }
 
   (** The honest prover's message in round [i]: the coefficients of the
-      polynomial with the sampled values *)
-  let honest_message ~interpolate inst assignment i =
-    interpolate (S.samples inst assignment i)
+      polynomial through its values at [0, 1, ..., d] *)
+  let honest_message inst assignment i =
+    S.samples inst assignment i
+    |> List.mapi (fun k y -> (F.of_int k, y))
+    |> Array.of_list |> Pf.of_sample_points
 
   (** Run the protocol on [inst]. [message] is the prover's message in each
       round (by default the honest prover's; replace it to test soundness), and
       [initial] its initial claim (by default the honest one). *)
-  let run ?initial ?message ~interpolate ~(verifier : verifier)
-      (inst : S.instance) : result =
-    let message =
-      Option.value message ~default:(honest_message ~interpolate inst)
-    in
+  let run ?initial ?message ~(verifier : verifier) (inst : S.instance) : result
+      =
+    let message = Option.value message ~default:(honest_message inst) in
     let claim0 =
       match initial with Some c -> c | None -> S.initial_claim inst
     in
