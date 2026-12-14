@@ -5,9 +5,7 @@ module Field (F : Prime.Field) = struct
   (** Polynomial coefficients. Starts with the x^0 (constant) coefficient if not
       empty. *)
 
-  let degree (p : t) =
-    if List.is_empty p then invalid_arg "Poly.Field.degree"
-    else List.length p - 1
+  let degree : t -> int = function [] -> 0 | l -> List.length l - 1
 
   (** Evaluate [f] at [x]. See [Cnf.poly_eval] for a version that does this for
       the polynomial extension from a CNF, without actually computing the
