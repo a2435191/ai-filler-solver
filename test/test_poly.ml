@@ -93,7 +93,8 @@ let cnf_tests =
       `Quick,
       fun () ->
         let x _ = F.random () in
-        Alcotest.check f "true" F.one (Cnf.poly_eval (module F) Circuit.cnf_true x);
+        Alcotest.check f "true" F.one
+          (Cnf.poly_eval (module F) Circuit.cnf_true x);
         Alcotest.check f "false" F.zero
           (Cnf.poly_eval (module F) Circuit.cnf_false x) );
     ( "off the Boolean cube",
@@ -109,13 +110,15 @@ let cnf_tests =
           (Cnf.poly_eval_clause (module F) [ Cnf.Pos "a"; Cnf.Neg "b" ] x);
         (* times clause (c): 1 - (1 - 7) = 7 *)
         Alcotest.check f "cnf" (F.of_int 77)
-          (Cnf.poly_eval (module F)
+          (Cnf.poly_eval
+             (module F)
              [ [ Cnf.Pos "a"; Cnf.Neg "b" ]; [ Cnf.Pos "c" ] ]
              x);
         (* the same in F_7, where 77 = 0 *)
         let x7 v = F7.of_z (F.to_z (x v)) in
         Alcotest.check f7 "cnf mod 7" F7.zero
-          (Cnf.poly_eval (module F7)
+          (Cnf.poly_eval
+             (module F7)
              [ [ Cnf.Pos "a"; Cnf.Neg "b" ]; [ Cnf.Pos "c" ] ]
              x7) );
   ]

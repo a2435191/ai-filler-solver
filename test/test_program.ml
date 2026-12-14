@@ -311,8 +311,8 @@ let encoding_tests =
 (* The matrix of the quantified formula                                     *)
 (* ------------------------------------------------------------------------ *)
 
-(** The number of squares [Us] can guarantee within [depth - p] more plies
-    from [board], by plain minimax over legal moves *)
+(** The number of squares [Us] can guarantee within [depth - p] more plies from
+    [board], by plain minimax over legal moves *)
 let rec minimax ~colors ~depth board p =
   if p = depth then Sim.size (Sim.region board Filler.Board.Us)
   else
@@ -326,8 +326,8 @@ let rec minimax ~colors ~depth board p =
     | Filler.Board.Us -> List.fold_left max min_int values
     | Filler.Board.Opp -> List.fold_left min max_int values
 
-(** The truth value of the quantified formula with matrix [out]: every
-    encoding of every ply, existential for [Us] and universal for [Opp] *)
+(** The truth value of the quantified formula with matrix [out]: every encoding
+    of every ply, existential for [Us] and universal for [Opp] *)
 let brute_force_qbf ~colors ~depth b out =
   let codes = List.init (1 lsl color_width colors) Fun.id in
   let moves = Array.make depth 0 in
@@ -399,7 +399,8 @@ let matrix_tests =
           (is_constant true (compiled ~colors:3 ~depth:0 ~threshold:1 board));
         Alcotest.(check bool)
           "threshold 2" true
-          (is_constant false (compiled ~colors:3 ~depth:0 ~threshold:2 board)) );
+          (is_constant false (compiled ~colors:3 ~depth:0 ~threshold:2 board))
+    );
   ]
 
 let () =

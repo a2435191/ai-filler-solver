@@ -27,8 +27,7 @@ module Prover (F : Prime.Field) = struct
       the number of variables. [Linearize] of a variable whose value is 0 or 1
       is the identity, so it is evaluated without branching. *)
   let prover_eval (assignment : F.t Var_map.t)
-      (ops : (operator * Program.var) list) (matrix : Program.var Cnf.t) : F.t
-      =
+      (ops : (operator * Program.var) list) (matrix : Program.var Cnf.t) : F.t =
     let rec go assignment ops =
       let with_value v x = Var_map.add v x assignment in
       let value v =

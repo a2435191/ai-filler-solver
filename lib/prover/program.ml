@@ -39,8 +39,8 @@ open Dsl
     added later, e.g. by [Circuit.tseytin]. *)
 type var = Us_move of int * int | Opp_move of int * int | Aux of int
 
-(** A new generator of [Aux] variables, numbering them [Aux 0], [Aux 1], ...
-    Use a fresh one for each formula, e.g.
+(** A new generator of [Aux] variables, numbering them [Aux 0], [Aux 1], ... Use
+    a fresh one for each formula, e.g.
     [Dsl.cnf_of_compiled (aux_gen ()) compiled]. Nothing in this file creates
     [Aux] variables, so they never clash with the circuit's inputs. *)
 let aux_gen () : var Vars.gen =

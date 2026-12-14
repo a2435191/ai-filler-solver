@@ -46,7 +46,8 @@ let small_field_tests =
               elements7;
             let fa = F7.of_int a in
             Alcotest.check f7 "neg" (F7.of_int (mod7 (-a))) (F7.neg fa);
-            if a <> 0 then Alcotest.check f7 "inv" F7.one (F7.mul fa (F7.inv fa));
+            if a <> 0 then
+              Alcotest.check f7 "inv" F7.one (F7.mul fa (F7.inv fa));
             (* a^n by repeated multiplication, for n in [0, 8] *)
             let acc = ref F7.one in
             for n = 0 to 8 do
@@ -124,8 +125,15 @@ let f = Alcotest.testable F.pp F.equal
 
 let samples =
   List.map F.of_z
-    [ Z.zero; Z.one; Z.of_int 2; Z.pred big_p; Z.(pred (pred big_p));
-      Z.shift_left Z.one 64; Z.shift_left Z.one 126 ]
+    [
+      Z.zero;
+      Z.one;
+      Z.of_int 2;
+      Z.pred big_p;
+      Z.(pred (pred big_p));
+      Z.shift_left Z.one 64;
+      Z.shift_left Z.one 126;
+    ]
   @ List.init 50 (fun _ -> F.random ())
 
 let big_field_tests =
@@ -144,7 +152,8 @@ let big_field_tests =
                 Alcotest.check f "distributive"
                   ((a + b) * (a - b))
                   ((a * a) - (b * b));
-                if not (F.is_zero b) then Alcotest.check f "a / b * b" a (a / b * b))
+                if not (F.is_zero b) then
+                  Alcotest.check f "a / b * b" a (a / b * b))
               samples)
           samples );
     ( "Fermat's little theorem",
@@ -186,10 +195,11 @@ let prime_tests =
     ( "field rejects non-primes",
       `Quick,
       fun () ->
-        Alcotest.check_raises "15" (Invalid_argument "Prime.field: 15 is not prime")
-          (fun () -> ignore (Prime.field (Z.of_int 15)));
-        Alcotest.check_raises "1" (Invalid_argument "Prime.field: 1 < 2") (fun () ->
-            ignore (Prime.field Z.one));
+        Alcotest.check_raises "15"
+          (Invalid_argument "Prime.field: 15 is not prime") (fun () ->
+            ignore (Prime.field (Z.of_int 15)));
+        Alcotest.check_raises "1" (Invalid_argument "Prime.field: 1 < 2")
+          (fun () -> ignore (Prime.field Z.one));
         (* ~check:false skips the primality test, but not the bound *)
         ignore (Prime.field ~check:false (Z.of_int 15)) );
     ( "the small Mersenne exponents give primes",
@@ -210,8 +220,9 @@ let prime_tests =
           | a :: (b :: _ as rest) -> a < b && increasing rest
           | _ -> true
         in
-        Alcotest.(check bool) "increasing" true (increasing Prime.mersenne_prime_exponents)
-    );
+        Alcotest.(check bool)
+          "increasing" true
+          (increasing Prime.mersenne_prime_exponents) );
     ( "prime_gt_two_pow",
       `Quick,
       fun () ->

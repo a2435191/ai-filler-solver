@@ -14,13 +14,14 @@
    alone. *)
 
 open Prover
-
 module F = (val Prime.field Z.(pred (shift_left one 127)))
 module P = Protocol.Prover (F)
 
 let () = Random.init 47
 let f = Alcotest.testable F.pp F.equal
-let vars = Program.[ Us_move (0, 0); Opp_move (0, 0); Us_move (1, 0); Opp_move (1, 0) ]
+
+let vars =
+  Program.[ Us_move (0, 0); Opp_move (0, 0); Us_move (1, 0); Opp_move (1, 0) ]
 
 let quantifier = function
   | Program.Opp_move _ -> P.Forall
@@ -90,8 +91,7 @@ let tests =
               F.Infix.(f0 + (r * (f1 - f0)))
               (P.prover_eval
                  (Protocol.Var_map.singleton x r)
-                 ((P.Linearize, x) :: rest)
-                 cnf))
+                 ((P.Linearize, x) :: rest) cnf))
           cnfs );
     ( "Linearize at 0 or 1 is the identity",
       `Quick,
@@ -103,16 +103,15 @@ let tests =
                 Alcotest.check f "identity" (eval_at b cnf)
                   (P.prover_eval
                      (Protocol.Var_map.singleton x b)
-                     ((P.Linearize, x) :: rest)
-                     cnf))
+                     ((P.Linearize, x) :: rest) cnf))
               [ F.zero; F.one ])
           cnfs );
     ( "linearizing an unbound variable raises",
       `Quick,
       fun () ->
         Alcotest.check_raises "Unbound" (P.Unbound x) (fun () ->
-            ignore (P.prover_eval Protocol.Var_map.empty [ (P.Linearize, x) ] []))
-    );
+            ignore
+              (P.prover_eval Protocol.Var_map.empty [ (P.Linearize, x) ] [])) );
   ]
 
 let () = Alcotest.run "Protocol" [ ("prover_eval", tests) ]
