@@ -12,8 +12,9 @@
 
    so there are n + n(n + 1)/2 operators, one per round. *)
 
-module Make (F : Prime.Field) = struct
-  module P = Protocol.Prover (F)
+module Make (P : Protocol.P) = struct
+  module P = P
+  module F = P.F
 
   type op = Protocol.operator * Program.var
 
@@ -110,7 +111,7 @@ module Make (F : Prime.Field) = struct
   (** The honest prover's initial claim: the value of the whole expression,
       which is 1 if the formula is true and 0 otherwise *)
   let initial_claim inst =
-    P.prover_eval Protocol.Var_map.empty (Array.to_list inst.ops) inst.matrix
+    P.eval Protocol.Var_map.empty (Array.to_list inst.ops) inst.matrix
 
   (** The honest prover's message in round [i], as its values at
       [0, 1, ..., degrees.(i)]: the rest of the expression after round [i]'s
@@ -122,7 +123,5 @@ module Make (F : Prime.Field) = struct
     List.init
       (inst.degrees.(i) + 1)
       (fun k ->
-        P.prover_eval
-          (Protocol.Var_map.add v (F.of_int k) assignment)
-          rest inst.matrix)
+        P.eval (Protocol.Var_map.add v (F.of_int k) assignment) rest inst.matrix)
 end

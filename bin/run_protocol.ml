@@ -100,11 +100,12 @@ let examples =
     [| [| 0; 2 |]; [| 2; 1 |] |];
   ]
 
-module Run (F : Prime.Field) = struct
-  module I = Interaction.Make (F)
+module Run (P : Protocol.P) = struct
+  module F = P.F
+  module I = Interaction.Make (P)
   module S = I.S
   module V = Verifier.Make (F)
-  module A = Adversary.Make (F)
+  module A = Adversary.Make (P)
 
   (** [V.verifier] with the time spent in its checks added to [time] *)
   let timed_verifier time : I.verifier =
@@ -115,7 +116,8 @@ module Run (F : Prime.Field) = struct
       r
     in
     {
-      check_initial = (fun c -> timed (fun () -> V.verifier.check_initial c));
+      Interaction.check_initial =
+        (fun c -> timed (fun () -> V.verifier.check_initial c));
       check_round =
         (fun ~op ~var ~degree ~assignment ~claim g ->
           timed (fun () ->
@@ -231,7 +233,7 @@ let () =
   let colors = ref 3 and depth = ref 1 and seed = ref 0 in
   let random = ref 0 and rows = ref 1 and cols = ref 3 in
   let cheat = ref false and trials = ref 100 and prime = ref "" in
-  let midway = ref 0 and honest = ref true in
+  let midway = ref 0 and honest = ref true and fast = ref false in
   Arg.parse
     [
       ("--colors", Arg.Set_int colors, "number of colors (default 3)");
@@ -249,6 +251,7 @@ let () =
         Arg.Set_int midway,
         "N: also run N provers that lie from a random round (slow)" );
       ("--no-honest", Arg.Clear honest, "skip the honest runs");
+      ("--fast", Arg.Set fast, "use the faster prover (Protocol.Fast)");
     ]
     (fun _ -> raise (Arg.Bad "no positional arguments"))
     "run_protocol [options]";
@@ -258,7 +261,10 @@ let () =
     else Prime.field (Z.of_string !prime)
   in
   let module F = (val field) in
-  let module R = Run (F) in
+  let prover : (module Protocol.P with type F.t = F.t) =
+    if !fast then (module Protocol.Fast (F)) else (module Protocol.Naive (F))
+  in
+  let module R = Run ((val prover)) in
   let boards =
     if !random = 0 then examples
     else

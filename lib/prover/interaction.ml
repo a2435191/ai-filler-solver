@@ -16,26 +16,30 @@
    fixes the round's variable to [c] (for a linearization round, replacing its
    previous value), and the next claim is the message evaluated at [c]. *)
 
-module Make (F : Prime.Field) = struct
-  module S = Setup.Make (F)
+(** The verifier's checks, for elements of type ['a] (see [Verifier]) *)
+type 'a verifier = {
+  check_initial : 'a -> bool;
+  check_round :
+    op:Protocol.operator ->
+    var:Program.var ->
+    degree:int ->
+    assignment:'a Protocol.Var_map.t ->
+    claim:'a ->
+    'a list ->
+    bool;
+  check_final :
+    matrix:Program.var Cnf.t ->
+    assignment:'a Protocol.Var_map.t ->
+    claim:'a ->
+    bool;
+}
+
+module Make (P : Protocol.P) = struct
+  module F = P.F
+  module S = Setup.Make (P)
   module Pf = Poly.Field (F)
 
-  type verifier = {
-    check_initial : F.t -> bool;
-    check_round :
-      op:Protocol.operator ->
-      var:Program.var ->
-      degree:int ->
-      assignment:F.t Protocol.Var_map.t ->
-      claim:F.t ->
-      Pf.t ->
-      bool;
-    check_final :
-      matrix:Program.var Cnf.t ->
-      assignment:F.t Protocol.Var_map.t ->
-      claim:F.t ->
-      bool;
-  }
+  type nonrec verifier = F.t verifier
 
   type outcome =
     | Accepted

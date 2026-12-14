@@ -15,8 +15,9 @@
      [liar]. This makes the claims false partway through, on an instance whose
      matrix is not constant. *)
 
-module Make (F : Prime.Field) = struct
-  module I = Interaction.Make (F)
+module Make (P : Protocol.P) = struct
+  module F = P.F
+  module I = Interaction.Make (P)
   module S = I.S
   module Pf = Poly.Field (F)
 

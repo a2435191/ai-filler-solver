@@ -1,6 +1,6 @@
 (* Tests for [Prover.Protocol].
 
-   [prover_eval] is checked on random CNFs over a few move variables, with the
+   [eval] is checked on random CNFs over a few move variables, with the
    operator list from the class notes (after each quantifier, linearize every
    variable quantified so far):
    - with nothing fixed, it is the truth value of the QBF, computed by brute
@@ -15,7 +15,7 @@
 
 open Prover
 module F = (val Prime.field Z.(pred (shift_left one 127)))
-module P = Protocol.Prover (F)
+module P = Protocol.Naive (F)
 
 let () = Random.init 47
 let f = Alcotest.testable F.pp F.equal
@@ -67,7 +67,7 @@ let rec truth assignment prefix cnf =
    first variable is free in them *)
 let x = List.hd vars
 let rest = List.tl (List.tl ops)
-let eval_at c cnf = P.prover_eval (Protocol.Var_map.singleton x c) rest cnf
+let eval_at c cnf = P.eval (Protocol.Var_map.singleton x c) rest cnf
 
 let tests =
   [
@@ -78,7 +78,7 @@ let tests =
           (fun cnf ->
             Alcotest.check f "value"
               (F.of_bool (truth [] vars cnf))
-              (P.prover_eval Protocol.Var_map.empty ops cnf))
+              (P.eval Protocol.Var_map.empty ops cnf))
           cnfs );
     ( "Linearize at a random point is the line through 0 and 1",
       `Quick,
@@ -89,7 +89,7 @@ let tests =
             let f0 = eval_at F.zero cnf and f1 = eval_at F.one cnf in
             Alcotest.check f "line"
               F.Infix.(f0 + (r * (f1 - f0)))
-              (P.prover_eval
+              (P.eval
                  (Protocol.Var_map.singleton x r)
                  ((Protocol.Linearize, x) :: rest)
                  cnf))
@@ -102,7 +102,7 @@ let tests =
             List.iter
               (fun b ->
                 Alcotest.check f "identity" (eval_at b cnf)
-                  (P.prover_eval
+                  (P.eval
                      (Protocol.Var_map.singleton x b)
                      ((Protocol.Linearize, x) :: rest)
                      cnf))
@@ -111,11 +111,9 @@ let tests =
     ( "linearizing an unbound variable raises",
       `Quick,
       fun () ->
-        Alcotest.check_raises "Unbound" (P.Unbound x) (fun () ->
+        Alcotest.check_raises "Unbound" (Protocol.Unbound x) (fun () ->
             ignore
-              (P.prover_eval Protocol.Var_map.empty
-                 [ (Protocol.Linearize, x) ]
-                 [])) );
+              (P.eval Protocol.Var_map.empty [ (Protocol.Linearize, x) ] [])) );
   ]
 
-let () = Alcotest.run "Protocol" [ ("prover_eval", tests) ]
+let () = Alcotest.run "Protocol" [ ("eval", tests) ]

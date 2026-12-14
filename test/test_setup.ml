@@ -14,8 +14,9 @@
 
 open Prover
 module F = (val Prime.field Z.(pred (shift_left one 127)))
-module S = Setup.Make (F)
-module I = Interaction.Make (F)
+module P = Protocol.Naive (F)
+module S = Setup.Make (P)
+module I = Interaction.Make (P)
 
 let () = Random.init 53
 let f = Alcotest.testable F.pp F.equal
@@ -50,7 +51,7 @@ let check_degrees (inst : S.instance) =
       let d = inst.degrees.(i) in
       let values =
         List.init (d + 2) (fun k ->
-            S.P.prover_eval
+            S.P.eval
               (Protocol.Var_map.add v (F.of_int k) !assignment)
               (S.suffix inst i) inst.matrix)
       in
@@ -107,7 +108,7 @@ let setup_tests =
         Alcotest.(check bool)
           "ops" true
           (ops
-          = S.P.
+          = Protocol.
               [
                 (Exists, x 0);
                 (Linearize, x 0);
@@ -186,7 +187,7 @@ let setup_tests =
 (** A verifier that records what it was asked and accepts everything *)
 let recording_verifier log : I.verifier =
   {
-    check_initial = (fun _ -> true);
+    Interaction.check_initial = (fun _ -> true);
     check_round =
       (fun ~op:_ ~var ~degree ~assignment:_ ~claim:_ g ->
         log := (var, degree, List.length g) :: !log;

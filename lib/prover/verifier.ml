@@ -5,7 +5,6 @@
    [Pf.eval_1]. *)
 
 module Make (F : Prime.Field) = struct
-  module I = Interaction.Make (F)
   module Pf = Poly.Field (F)
 
   (** Check the prover's initial claim, the value of the whole expression *)
@@ -42,5 +41,6 @@ module Make (F : Prime.Field) = struct
     in
     F.equal computed claim
 
-  let verifier : I.verifier = { check_initial; check_round; check_final }
+  let verifier : F.t Interaction.verifier =
+    { Interaction.check_initial; check_round; check_final }
 end

@@ -12,22 +12,39 @@ end)
 *)
 type operator = Exists | Forall | Linearize
 
-module Prover (F : Prime.Field) = struct
-  exception Unbound of Program.var
-  (** A variable of the matrix, or one being linearized, has no value *)
+exception Unbound of Program.var
+(** A variable of the matrix, or one being linearized, has no value *)
 
-  (** [prover_eval assignment ops matrix] evaluates [O_1 ... O_k Phi] at
-      [assignment], where [ops] is [O_1, ..., O_k] (outermost first) and [Phi]
-      is the arithmetization of [matrix]. [assignment] gives the current values
-      of the variables bound by earlier rounds of the protocol; every other
-      variable must be quantified in [ops].
+(** A prover: a way to evaluate the operators applied to the arithmetized
+    matrix, which is all the honest prover needs (see [Setup.samples]) *)
+module type P = sig
+  module F : Prime.Field
+
+  val eval :
+    F.t Var_map.t -> (operator * Program.var) list -> Program.var Cnf.t -> F.t
+  (** [eval assignment ops matrix] evaluates [O_1 ... O_k Phi] at [assignment],
+      where [ops] is [O_1, ..., O_k] (outermost first) and [Phi] is the
+      arithmetization of [matrix]. [assignment] gives the current values of the
+      variables bound by earlier rounds of the protocol; every other variable
+      must be quantified in [ops]. Raises [Unbound] otherwise. *)
+end
+
+(** The naive prover *)
+module Naive (F : Prime.Field) : P with module F = F = struct
+  module F = F
+
+  (** [eval assignment ops matrix] evaluates [O_1 ... O_k Phi] at [assignment],
+      where [ops] is [O_1, ..., O_k] (outermost first) and [Phi] is the
+      arithmetization of [matrix]. [assignment] gives the current values of the
+      variables bound by earlier rounds of the protocol; every other variable
+      must be quantified in [ops].
 
       This is the naive prover: it does not treat the large, innermost block of
       auxiliary (exists) variables specially, so it takes time exponential in
       the number of variables. [Linearize] of a variable whose value is 0 or 1
       is the identity, so it is evaluated without branching. *)
-  let prover_eval (assignment : F.t Var_map.t)
-      (ops : (operator * Program.var) list) (matrix : Program.var Cnf.t) : F.t =
+  let eval (assignment : F.t Var_map.t) (ops : (operator * Program.var) list)
+      (matrix : Program.var Cnf.t) : F.t =
     let rec go assignment ops =
       let with_value v x = Var_map.add v x assignment in
       let value v =
@@ -55,4 +72,14 @@ module Prover (F : Prime.Field) = struct
             F.(Infix.(f0 + (x_i * (f1 - f0))))
     in
     go assignment ops
+end
+
+(** The faster prover. TODO: treat the innermost block of auxiliary
+    variables specially. *)
+module Fast (F : Prime.Field) : P with module F = F = struct
+  module F = F
+
+  let eval (assignment : F.t Var_map.t) (ops : (operator * Program.var) list)
+      (matrix : Program.var Cnf.t) : F.t =
+    assert false
 end
