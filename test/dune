@@ -37,3 +37,8 @@
  (name test_protocol)
  (modules test_protocol)
  (libraries prover zarith alcotest))
+
+(test
+ (name test_setup)
+ (modules test_setup)
+ (libraries filler prover zarith alcotest))
