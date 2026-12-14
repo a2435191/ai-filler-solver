@@ -19,6 +19,7 @@
 
 module Make (F : Prime.Field) = struct
   module S = Setup.Make (F)
+  module Pf = Poly.Field (F)
 
   type verifier = {
     check_initial : F.t -> bool;
@@ -28,7 +29,7 @@ module Make (F : Prime.Field) = struct
       degree:int ->
       assignment:F.t Protocol.Var_map.t ->
       claim:F.t ->
-      F.t Poly.t ->
+      Pf.t ->
       bool;
     check_final :
       matrix:Program.var Cnf.t ->
@@ -88,7 +89,7 @@ module Make (F : Prime.Field) = struct
             let c = F.random () in
             go (i + 1)
               (Protocol.Var_map.add var c assignment)
-              (Poly.eval (module F) g c)
+              (Pf.eval g c)
       in
       go 0 Protocol.Var_map.empty claim0
 end

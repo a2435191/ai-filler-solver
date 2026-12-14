@@ -16,6 +16,9 @@ let () = Random.init 43
 module F7 = (val Prime.field (Z.of_int 7))
 module F = (val Prime.field Z.(pred (shift_left one 127)))
 
+module P = Poly.Field (F)
+module P7 = Poly.Field (F7)
+
 let f7 = Alcotest.testable F7.pp F7.equal
 let f = Alcotest.testable F.pp F.equal
 
@@ -35,13 +38,13 @@ let poly_tests =
             List.fold_left F.add F.zero
               (List.mapi (fun i c -> F.mul c (F.pow x i)) coeffs)
           in
-          Alcotest.check f "eval" expected (Poly.eval (module F) coeffs x)
+          Alcotest.check f "eval" expected (P.eval coeffs x)
         done );
     ( "small examples",
       `Quick,
       fun () ->
         let p = List.map F7.of_int and x = F7.of_int in
-        let eval = Poly.eval (module F7) in
+        let eval = P7.eval in
         Alcotest.check f7 "zero polynomial" F7.zero (eval [] (x 5));
         Alcotest.check f7 "constant" (x 3) (eval (p [ 3 ]) (x 5));
         (* (x - 1)(x - 2) = x^2 - 3x + 2 *)
