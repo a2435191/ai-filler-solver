@@ -46,12 +46,13 @@ module Prover (F : Prime.Field) = struct
           and f1 = go (with_value v F.one) rest in
           F.mul f0 f1
       | (Linearize, v) :: rest ->
-          let x = value v in
-          if F.is_zero x || F.is_one x then go assignment rest
+          let x_i = value v in
+          (* if x_i = 0, then R_(x_i) f(x) = f(x), and ditto for x_i = 1  *)
+          if F.is_zero x_i || F.is_one x_i then go assignment rest
           else
             let f0 = go (with_value v F.zero) rest
             and f1 = go (with_value v F.one) rest in
-            F.(Infix.(f0 + (x * (f1 - f0))))
+            F.(Infix.(f0 + (x_i * (f1 - f0))))
     in
     go assignment ops
 end
