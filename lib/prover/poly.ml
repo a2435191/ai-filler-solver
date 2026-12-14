@@ -53,7 +53,7 @@ module Field (F : Prime.Field) = struct
               assert (List.length v = d);
               (* Both have coefficients for a degree-(d-1) polynomial *)
               let x_i = fst points.(i) and x_i_add_d = fst points.(i + d) in
-              let denominator = F.sub x_i x_i_add_d in
+              let denominator = F.sub x_i_add_d x_i in
               assert (not (F.is_zero denominator));
               (* (x - x_i) * u(x) (applied elementwise) *)
               (* x * u(x) *)
