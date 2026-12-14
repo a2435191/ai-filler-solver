@@ -3,6 +3,9 @@
 
    - [Poly.eval] is compared with the sum of c_i x^i computed term by term,
      and with small hand examples.
+   - [add] and [sub] agree with evaluation, and [of_sample_points] recovers a
+     polynomial of degree d from its values at d + 1 points (0, ..., d, or
+     random distinct points).
    - [Cnf.poly_eval] must agree with [Circuit.eval_cnf] on Boolean inputs, and
      with a hand computation off them.
 
@@ -57,6 +60,112 @@ let poly_tests =
         (* x^6 = 1 for x <> 0 in F_7 *)
         Alcotest.check f7 "x^6" F7.one (eval (p [ 0; 0; 0; 0; 0; 0; 1 ]) (x 3))
     );
+  ]
+
+(* ------------------------------------------------------------------------ *)
+(* Arithmetic and interpolation                                             *)
+(* ------------------------------------------------------------------------ *)
+
+let random_poly degree = List.init (degree + 1) (fun _ -> F.random ())
+
+(** [p] with trailing zero coefficients removed, so that polynomials of
+    different representations can be compared *)
+let normalize p =
+  let rec drop = function z :: rest when F.is_zero z -> drop rest | l -> l in
+  List.rev (drop (List.rev p))
+
+let poly = Alcotest.(list f)
+
+(** Sample [p] at [xs] *)
+let sample p xs = Array.map (fun x -> (x, P.eval p x)) xs
+
+let integers d = Array.init (d + 1) F.of_int
+
+(** [d + 1] distinct random elements *)
+let random_points d =
+  let rec go acc =
+    if List.length acc = d + 1 then Array.of_list acc
+    else
+      let x = F.random () in
+      go (if List.exists (F.equal x) acc then acc else x :: acc)
+  in
+  go []
+
+let interpolation_tests =
+  [
+    ( "add and sub agree with evaluation",
+      `Quick,
+      fun () ->
+        for _ = 1 to 100 do
+          let p = random_poly (Random.int 6) and q = random_poly (Random.int 6) in
+          let x = F.random () in
+          let ev g = P.eval g x in
+          Alcotest.check f "add" (F.add (ev p) (ev q)) (ev (P.add p q));
+          Alcotest.check f "sub" (F.sub (ev p) (ev q)) (ev (P.sub p q))
+        done );
+    ( "recovers coefficients from the values at 0, ..., d",
+      `Quick,
+      fun () ->
+        for d = 0 to 8 do
+          for _ = 1 to 10 do
+            let p = random_poly d in
+            Alcotest.check poly
+              (Printf.sprintf "degree %d" d)
+              p
+              (P.of_sample_points (sample p (integers d)))
+          done
+        done );
+    ( "recovers coefficients from arbitrary distinct points",
+      `Quick,
+      fun () ->
+        for d = 0 to 8 do
+          for _ = 1 to 10 do
+            let p = random_poly d in
+            Alcotest.check poly
+              (Printf.sprintf "degree %d" d)
+              p
+              (P.of_sample_points (sample p (random_points d)))
+          done
+        done );
+    ( "passes through the points",
+      `Quick,
+      fun () ->
+        for d = 0 to 8 do
+          let points = Array.map (fun x -> (x, F.random ())) (random_points d) in
+          let p = P.of_sample_points points in
+          Array.iter
+            (fun (x, y) ->
+              Alcotest.check f (Printf.sprintf "degree %d" d) y
+                (P.eval p x))
+            points
+        done );
+    ( "lower-degree polynomials have zero leading coefficients",
+      `Quick,
+      fun () ->
+        (* a line sampled at 5 points *)
+        let p = random_poly 1 in
+        Alcotest.check poly "line" (normalize p)
+          (normalize (P.of_sample_points (sample p (integers 4)))) );
+    ( "small examples in F_7",
+      `Quick,
+      fun () ->
+        let pts l = Array.of_list (List.map (fun (x, y) -> (F7.of_int x, F7.of_int y)) l) in
+        let check name expected points =
+          Alcotest.(check (list f7))
+            name
+            (List.map F7.of_int expected)
+            (P7.of_sample_points (pts points))
+        in
+        check "constant" [ 3 ] [ (0, 3) ];
+        (* 2 + 3x *)
+        check "line" [ 2; 3 ] [ (0, 2); (1, 5) ];
+        (* x^2 - 3x + 2 = (x - 1)(x - 2) *)
+        check "quadratic" [ 2; -3 + 7; 1 ] [ (0, 2); (1, 0); (2, 0) ] );
+    ( "no points",
+      `Quick,
+      fun () ->
+        Alcotest.check_raises "empty" (Invalid_argument "of_sample_points: no points")
+          (fun () -> ignore (P.of_sample_points [||])) );
   ]
 
 (* ------------------------------------------------------------------------ *)
@@ -126,4 +235,10 @@ let cnf_tests =
              x7) );
   ]
 
-let () = Alcotest.run "Poly" [ ("Poly", poly_tests); ("Cnf", cnf_tests) ]
+let () =
+  Alcotest.run "Poly"
+    [
+      ("Poly", poly_tests);
+      ("interpolation", interpolation_tests);
+      ("Cnf", cnf_tests);
+    ]
