@@ -31,11 +31,8 @@ module Field (F : Prime.Field) = struct
 
   let sub l r = add l (List.map F.neg r)
 
-  (** If we know (0, y_0), (1, y_1), ..., (d, y_d) are in the graph of x |-> a_0
-      \+ a_1 x + ... + a_d x^d, then the first pair tells us that a_0 = y_0.
-      Then y_0 \+ 1 (a_1 + a_2 1 + ... + a_d 1^(d-1)) = y_1 *)
+  (** Neville's algorithm https://en.wikipedia.org/wiki/Neville%27s_algorithm *)
   let of_sample_points (points : (F.t * F.t) array) : t =
-    (* Neville's algorithm https://en.wikipedia.org/wiki/Neville%27s_algorithm *)
     (* But instead of wanting to interpolate, we want the polynomial coefficients *)
     let len = Array.length points in
     if len = 0 then invalid_arg "of_sample_points: no points";
