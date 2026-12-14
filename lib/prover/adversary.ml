@@ -30,8 +30,8 @@ module Make (F : Prime.Field) = struct
 
   let false_claim inst = { (honest inst) with initial = F.one }
 
-  (** Honest, but add 1 to the constant coefficient of round [round]'s
-      message *)
+  (** Honest, but add 1 to the constant coefficient of round [round]'s message
+  *)
   let tamper inst ~round =
     let h = honest inst in
     {
@@ -40,20 +40,26 @@ module Make (F : Prime.Field) = struct
         (fun assignment i ->
           let g = h.message assignment i in
           if i <> round then g
-          else match g with c0 :: rest -> F.add c0 F.one :: rest | [] -> [ F.one ]);
+          else
+            match g with
+            | c0 :: rest -> F.add c0 F.one :: rest
+            | [] -> [ F.one ]);
     }
 
   (** [g] changed as little as possible so that it passes the check for [op]
-      against [claim], where [a] is the linearized variable's current value
-      (for [Linearize]). Changes [g(0)] by adding a multiple of [1 - x], or if
-      that can't work, [g(1)] by adding a multiple of [x]; for a constant
-      message ([degree = 0]) replaces it outright. Returns [g] unchanged if no
-      such change exists. *)
+      against [claim], where [a] is the linearized variable's current value (for
+      [Linearize]). Changes [g(0)] by adding a multiple of [1 - x], or if that
+      can't work, [g(1)] by adding a multiple of [x]; for a constant message
+      ([degree = 0]) replaces it outright. Returns [g] unchanged if no such
+      change exists. *)
   let patch ~op ~degree ~a ~claim (g : Pf.t) : Pf.t =
     let open F.Infix in
     let g0 = Pf.eval_0 g and g1 = Pf.eval_1 g in
     let shift0 d = Pf.add g [ d; F.neg d ] (* changes g(0) by d *)
-    and shift1 d = Pf.add g [ F.zero; d ] (* changes g(1) by d *) in
+    and shift1 d =
+      Pf.add g [ F.zero; d ]
+      (* changes g(1) by d *)
+    in
     let nonzero x = not (F.is_zero x) in
     if Int.equal degree 0 then
       (* g is a constant v, with g(0) = g(1) = v *)
@@ -76,11 +82,12 @@ module Make (F : Prime.Field) = struct
           else g
       | S.P.Linearize ->
           (* (1 - a) g0 + a g1 = claim *)
-          if nonzero (F.one - a) then shift0 (((claim - (a * g1)) / (F.one - a)) - g0)
+          if nonzero (F.one - a) then
+            shift0 (((claim - (a * g1)) / (F.one - a)) - g0)
           else shift1 (claim - g1)
 
-  (** The adaptive liar described above. It tracks the current claim itself:
-      the previous message evaluated at the challenge the verifier fixed. *)
+  (** The adaptive liar described above. It tracks the current claim itself: the
+      previous message evaluated at the challenge the verifier fixed. *)
   let liar (inst : S.instance) =
     let previous = ref None in
     let claim assignment =
@@ -106,8 +113,8 @@ module Make (F : Prime.Field) = struct
           g);
     }
 
-  (** Like [liar], but starts lying at [round], which must allow degree at
-      least 2 *)
+  (** Like [liar], but starts lying at [round], which must allow degree at least
+      2 *)
   let liar_from (inst : S.instance) ~round =
     if inst.degrees.(round) < 2 then
       invalid_arg "liar_from: the round must allow degree at least 2";
@@ -123,7 +130,10 @@ module Make (F : Prime.Field) = struct
             else if i = round then
               (* + d x (x - 1), for a random nonzero d *)
               let d =
-                let rec go () = let d = F.random () in if F.is_zero d then go () else d in
+                let rec go () =
+                  let d = F.random () in
+                  if F.is_zero d then go () else d
+                in
                 go ()
               in
               Pf.add honest [ F.zero; F.neg d; d ]
@@ -134,7 +144,8 @@ module Make (F : Prime.Field) = struct
                 | Some (g, v) -> Pf.eval g (Protocol.Var_map.find v assignment)
               in
               let a =
-                Option.value ~default:F.zero (Protocol.Var_map.find_opt var assignment)
+                Option.value ~default:F.zero
+                  (Protocol.Var_map.find_opt var assignment)
               in
               patch ~op ~degree:inst.degrees.(i) ~a ~claim honest
           in
@@ -145,10 +156,8 @@ module Make (F : Prime.Field) = struct
   let run (p : prover) ~verifier inst =
     I.run ~initial:p.initial ~message:p.message ~verifier inst
 
-  (** The Schwartz-Zippel bound on a cheating prover's success probability:
-      the sum over rounds of degree / p *)
+  (** The Schwartz-Zippel bound on a cheating prover's success probability: the
+      sum over rounds of degree / p *)
   let soundness_bound (inst : S.instance) =
-    Q.div
-      (Q.of_int (Array.fold_left ( + ) 0 inst.degrees))
-      (Q.of_bigint F.p)
+    Q.div (Q.of_int (Array.fold_left ( + ) 0 inst.degrees)) (Q.of_bigint F.p)
 end

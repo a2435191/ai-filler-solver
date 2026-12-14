@@ -52,14 +52,14 @@ module Make (F : Prime.Field) = struct
     fun v -> Option.value ~default:0 (Hashtbl.find_opt counts v)
 
   (** Degree bounds for each round's message, i.e. for the rest of the
-      expression after the round's operator, as a polynomial in that
-      operator's variable. With the operator list from [operators]:
+      expression after the round's operator, as a polynomial in that operator's
+      variable. With the operator list from [operators]:
       - a quantifier on [x_k] is followed by [R_1 ... R_k]. [R_k] makes the
         expression linear in [x_k], and the other [R]s keep it so: degree 1.
       - an [R] on [x_j] that is followed (further in) by another quantifier
         [Q_(k+1)]: below [Q_(k+1)] the expression is linear in [x_j] (it
-        contains [R_j]), [Q_(k+1)] multiplies two such expressions, and the
-        [R]s on other variables in between keep the degree: degree 2.
+        contains [R_j]), [Q_(k+1)] multiplies two such expressions, and the [R]s
+        on other variables in between keep the degree: degree 2.
       - an [R] on [x_j] in the last block, [R_j ... R_n Phi]: the [R]s on other
         variables keep the degree of [Phi] in [x_j], at most the number of
         literals of [x_j]. *)
@@ -70,8 +70,8 @@ module Make (F : Prime.Field) = struct
     let quantifier_after = Array.make (n + 1) false in
     for i = n - 1 downto 0 do
       quantifier_after.(i) <-
-        quantifier_after.(i + 1)
-        || match fst ops.(i) with P.Linearize -> false | _ -> true
+        (quantifier_after.(i + 1)
+        || match fst ops.(i) with P.Linearize -> false | _ -> true)
     done;
     Array.mapi
       (fun i (op, v) ->
@@ -80,8 +80,8 @@ module Make (F : Prime.Field) = struct
         | P.Linearize -> if quantifier_after.(i + 1) then 2 else occurrences v)
       ops
 
-  (** The instance for "[Us] can capture at least [threshold] squares in
-      [depth] plies" (see [Program.matrix]) *)
+  (** The instance for "[Us] can capture at least [threshold] squares in [depth]
+      plies" (see [Program.matrix]) *)
   let make ~colors ~depth ~threshold (board : int array array) : instance =
     let compiled = Program.compiled ~colors ~depth ~threshold board in
     let matrix, mapping = Dsl.cnf_of_compiled (Program.aux_gen ()) compiled in
@@ -114,9 +114,8 @@ module Make (F : Prime.Field) = struct
 
   (** The honest prover's message in round [i], as its values at
       [0, 1, ..., degrees.(i)]: the rest of the expression after round [i]'s
-      operator, with that operator's variable set to each sample point and
-      every other variable as in [assignment] (the values fixed by earlier
-      rounds) *)
+      operator, with that operator's variable set to each sample point and every
+      other variable as in [assignment] (the values fixed by earlier rounds) *)
   let samples inst (assignment : F.t Protocol.Var_map.t) i : F.t list =
     let _, v = inst.ops.(i) in
     let rest = suffix inst i in

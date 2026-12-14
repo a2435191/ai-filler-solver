@@ -60,7 +60,10 @@ let size r =
 let rec best ~colors ~depth board p =
   if p = depth then size (region board (0, 0))
   else
-    let color q = let y, x = corner board q in board.(y).(x) in
+    let color q =
+      let y, x = corner board q in
+      board.(y).(x)
+    in
     let values =
       List.init colors Fun.id
       |> List.filter (fun k -> k <> color 0 && k <> color 1)
@@ -70,7 +73,9 @@ let rec best ~colors ~depth board p =
     else List.fold_left min max_int values
 
 let random_board ~rows ~cols ~colors =
-  let board = Array.init rows (fun _ -> Array.init cols (fun _ -> Random.int colors)) in
+  let board =
+    Array.init rows (fun _ -> Array.init cols (fun _ -> Random.int colors))
+  in
   let c = board.(rows - 1).(cols - 1) in
   if board.(0).(0) = c then board.(0).(0) <- (c + 1) mod colors;
   board
@@ -79,7 +84,8 @@ let show_board board =
   String.concat "/"
     (Array.to_list
        (Array.map
-          (fun row -> String.concat "" (Array.to_list (Array.map string_of_int row)))
+          (fun row ->
+            String.concat "" (Array.to_list (Array.map string_of_int row)))
           board))
 
 (* ------------------------------------------------------------------------ *)
@@ -87,7 +93,12 @@ let show_board board =
 (* ------------------------------------------------------------------------ *)
 
 let examples =
-  [ [| [| 0; 1 |] |]; [| [| 0; 2; 1 |] |]; [| [| 0; 1 |]; [| 2; 1 |] |]; [| [| 0; 2 |]; [| 2; 1 |] |] ]
+  [
+    [| [| 0; 1 |] |];
+    [| [| 0; 2; 1 |] |];
+    [| [| 0; 1 |]; [| 2; 1 |] |];
+    [| [| 0; 2 |]; [| 2; 1 |] |];
+  ]
 
 module Run (F : Prime.Field) = struct
   module I = Interaction.Make (F)
@@ -136,7 +147,8 @@ module Run (F : Prime.Field) = struct
         Printf.printf
           "  s = %d (%s): %d moves + %d aux vars, %d clauses, %d rounds; %s \
            after %d rounds, %d field elements sent; setup %.3fs, prover %.3fs, \
-           verifier %.4fs\n%!"
+           verifier %.4fs\n\
+           %!"
           threshold
           (if opt >= threshold then "true" else "false")
           (List.length inst.moves) (List.length inst.aux)
@@ -147,8 +159,7 @@ module Run (F : Prime.Field) = struct
   let cheat ~colors ~depth ~trials board =
     let threshold = best ~colors ~depth board 0 + 1 in
     let inst = S.make ~colors ~depth ~threshold board in
-    Printf.printf
-      "board %s, s = %d (false), p = %s: soundness bound %.4g\n%!"
+    Printf.printf "board %s, s = %d (false), p = %s: soundness bound %.4g\n%!"
       (show_board board) threshold (Z.to_string F.p)
       (Q.to_float (A.soundness_bound inst));
     let verifier = V.verifier in
@@ -173,25 +184,30 @@ module Run (F : Prime.Field) = struct
     tally "false claim" (fun () -> A.false_claim inst);
     tally "adaptive liar" (fun () -> A.liar inst)
 
-  (** On the true claim (s = best), a prover that is honest until a round,
-      then lies (see [Adversary.liar_from]). Slow: each run is a full honest
-      prover's work. *)
+  (** On the true claim (s = best), a prover that is honest until a round, then
+      lies (see [Adversary.liar_from]). Slow: each run is a full honest prover's
+      work. *)
   let lie_midway ~colors ~depth ~trials board =
     let threshold = best ~colors ~depth board 0 in
     let inst = S.make ~colors ~depth ~threshold board in
     let candidates =
-      List.filter (fun i -> inst.degrees.(i) >= 2) (List.init (S.rounds inst) Fun.id)
+      List.filter
+        (fun i -> inst.degrees.(i) >= 2)
+        (List.init (S.rounds inst) Fun.id)
     in
     let tampered = ref 0 in
     for _ = 1 to trials do
       let round = Random.int (S.rounds inst) in
-      match (A.run (A.tamper inst ~round) ~verifier:V.verifier inst).outcome with
+      match
+        (A.run (A.tamper inst ~round) ~verifier:V.verifier inst).outcome
+      with
       | I.Rejected_round i when i = round -> incr tampered
       | _ -> ()
     done;
     Printf.printf
       "board %s, s = %d (true), p = %s: one tampered coefficient in a random \
-       round rejected in that round %d/%d times\n%!"
+       round rejected in that round %d/%d times\n\
+       %!"
       (show_board board) threshold (Z.to_string F.p) !tampered trials;
     let accepted = ref 0 and bound = ref 0. in
     for _ = 1 to trials do
@@ -199,13 +215,14 @@ module Run (F : Prime.Field) = struct
       (* bound for rounds from [round] on *)
       let rest = ref 0 in
       Array.iteri (fun i d -> if i >= round then rest := !rest + d) inst.degrees;
-      bound := !bound +. (Q.to_float (Q.div (Q.of_int !rest) (Q.of_bigint F.p)));
+      bound := !bound +. Q.to_float (Q.div (Q.of_int !rest) (Q.of_bigint F.p));
       let r = A.run (A.liar_from inst ~round) ~verifier:V.verifier inst in
       if r.outcome = I.Accepted then incr accepted
     done;
     Printf.printf
       "board %s, s = %d (true), p = %s: liar from a random round accepted \
-       %d/%d times (average bound %.4g)\n%!"
+       %d/%d times (average bound %.4g)\n\
+       %!"
       (show_board board) threshold (Z.to_string F.p) !accepted trials
       (!bound /. float_of_int trials)
 end
@@ -219,14 +236,18 @@ let () =
     [
       ("--colors", Arg.Set_int colors, "number of colors (default 3)");
       ("--depth", Arg.Set_int depth, "plies (default 1)");
-      ("--random", Arg.Set_int random, "N: use N random boards instead of the examples");
+      ( "--random",
+        Arg.Set_int random,
+        "N: use N random boards instead of the examples" );
       ("--rows", Arg.Set_int rows, "rows of random boards (default 1)");
       ("--cols", Arg.Set_int cols, "columns of random boards (default 3)");
       ("--seed", Arg.Set_int seed, "random seed (default 0)");
       ("--cheat", Arg.Set cheat, "also run the cheating provers");
       ("--trials", Arg.Set_int trials, "runs per cheating prover (default 100)");
       ("--prime", Arg.Set_string prime, "P: work mod P (default 2^127 - 1)");
-      ("--midway", Arg.Set_int midway, "N: also run N provers that lie from a random round (slow)");
+      ( "--midway",
+        Arg.Set_int midway,
+        "N: also run N provers that lie from a random round (slow)" );
       ("--no-honest", Arg.Clear honest, "skip the honest runs");
     ]
     (fun _ -> raise (Arg.Bad "no positional arguments"))

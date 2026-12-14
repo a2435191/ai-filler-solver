@@ -18,7 +18,6 @@ let () = Random.init 43
 
 module F7 = (val Prime.field (Z.of_int 7))
 module F = (val Prime.field Z.(pred (shift_left one 127)))
-
 module P = Poly.Field (F)
 module P7 = Poly.Field (F7)
 
@@ -97,7 +96,8 @@ let interpolation_tests =
       `Quick,
       fun () ->
         for _ = 1 to 100 do
-          let p = random_poly (Random.int 6) and q = random_poly (Random.int 6) in
+          let p = random_poly (Random.int 6)
+          and q = random_poly (Random.int 6) in
           let x = F.random () in
           let ev g = P.eval g x in
           Alcotest.check f "add" (F.add (ev p) (ev q)) (ev (P.add p q));
@@ -131,12 +131,13 @@ let interpolation_tests =
       `Quick,
       fun () ->
         for d = 0 to 8 do
-          let points = Array.map (fun x -> (x, F.random ())) (random_points d) in
+          let points =
+            Array.map (fun x -> (x, F.random ())) (random_points d)
+          in
           let p = P.of_sample_points points in
           Array.iter
             (fun (x, y) ->
-              Alcotest.check f (Printf.sprintf "degree %d" d) y
-                (P.eval p x))
+              Alcotest.check f (Printf.sprintf "degree %d" d) y (P.eval p x))
             points
         done );
     ( "lower-degree polynomials have zero leading coefficients",
@@ -149,7 +150,9 @@ let interpolation_tests =
     ( "small examples in F_7",
       `Quick,
       fun () ->
-        let pts l = Array.of_list (List.map (fun (x, y) -> (F7.of_int x, F7.of_int y)) l) in
+        let pts l =
+          Array.of_list (List.map (fun (x, y) -> (F7.of_int x, F7.of_int y)) l)
+        in
         let check name expected points =
           Alcotest.(check (list f7))
             name
@@ -164,8 +167,9 @@ let interpolation_tests =
     ( "no points",
       `Quick,
       fun () ->
-        Alcotest.check_raises "empty" (Invalid_argument "of_sample_points: no points")
-          (fun () -> ignore (P.of_sample_points [||])) );
+        Alcotest.check_raises "empty"
+          (Invalid_argument "of_sample_points: no points") (fun () ->
+            ignore (P.of_sample_points [||])) );
   ]
 
 (* ------------------------------------------------------------------------ *)

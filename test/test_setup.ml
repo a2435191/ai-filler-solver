@@ -13,7 +13,6 @@
    alone. *)
 
 open Prover
-
 module F = (val Prime.field Z.(pred (shift_left one 127)))
 module S = Setup.Make (F)
 module I = Interaction.Make (F)
@@ -76,7 +75,9 @@ let random_instance n : S.instance =
             if Random.bool () then Cnf.Pos v else Cnf.Neg v))
   in
   let quantified =
-    List.map (fun v -> ((if Random.bool () then S.P.Exists else S.P.Forall), v)) vars
+    List.map
+      (fun v -> ((if Random.bool () then S.P.Exists else S.P.Forall), v))
+      vars
   in
   let ops = Array.of_list (S.operators quantified) in
   { matrix; moves = []; aux = vars; ops; degrees = S.degree_bounds matrix ops }
@@ -101,20 +102,30 @@ let setup_tests =
       `Quick,
       fun () ->
         let ops =
-          S.operators [ (S.P.Exists, x 0); (S.P.Forall, x 1); (S.P.Exists, x 2) ]
+          S.operators
+            [ (S.P.Exists, x 0); (S.P.Forall, x 1); (S.P.Exists, x 2) ]
         in
         Alcotest.(check bool)
           "ops" true
           (ops
           = S.P.
               [
-                (Exists, x 0); (Linearize, x 0);
-                (Forall, x 1); (Linearize, x 0); (Linearize, x 1);
-                (Exists, x 2); (Linearize, x 0); (Linearize, x 1); (Linearize, x 2);
+                (Exists, x 0);
+                (Linearize, x 0);
+                (Forall, x 1);
+                (Linearize, x 0);
+                (Linearize, x 1);
+                (Exists, x 2);
+                (Linearize, x 0);
+                (Linearize, x 1);
+                (Linearize, x 2);
               ]) );
     ( "degree bounds hold on random CNFs",
       `Quick,
-      fun () -> for _ = 1 to 40 do check_degrees (random_instance 4) done );
+      fun () ->
+        for _ = 1 to 40 do
+          check_degrees (random_instance 4)
+        done );
     ( "degree bounds hold on Filler instances",
       `Slow,
       fun () ->
@@ -129,7 +140,10 @@ let setup_tests =
           (fun (board, colors, depth, threshold) ->
             let inst = S.make ~colors ~depth ~threshold board in
             let n = List.length inst.moves + List.length inst.aux in
-            Alcotest.(check int) "rounds" (n + (n * (n + 1) / 2)) (S.rounds inst);
+            Alcotest.(check int)
+              "rounds"
+              (n + (n * (n + 1) / 2))
+              (S.rounds inst);
             Alcotest.(check bool)
               "disjoint" true
               (List.for_all (fun v -> not (List.mem v inst.aux)) inst.moves))
@@ -148,7 +162,8 @@ let setup_tests =
             let moves = Array.make depth 0 in
             let assignment = function
               | Program.Us_move (k, i) -> (moves.(2 * k) lsr i) land 1 = 1
-              | Program.Opp_move (k, i) -> (moves.((2 * k) + 1) lsr i) land 1 = 1
+              | Program.Opp_move (k, i) ->
+                  (moves.((2 * k) + 1) lsr i) land 1 = 1
               | Program.Aux _ -> assert false
             in
             let rec truth p =
@@ -164,7 +179,8 @@ let setup_tests =
             in
             Alcotest.check f
               (Printf.sprintf "threshold %d" threshold)
-              (F.of_bool (truth 0)) (S.initial_claim inst))
+              (F.of_bool (truth 0))
+              (S.initial_claim inst))
           small_instances );
   ]
 
@@ -193,9 +209,12 @@ let interaction_tests =
           "log" true
           (List.rev !log
           = Array.to_list
-              (Array.mapi (fun i (_, v) -> (v, inst.degrees.(i), inst.degrees.(i) + 1)) inst.ops));
+              (Array.mapi
+                 (fun i (_, v) -> (v, inst.degrees.(i), inst.degrees.(i) + 1))
+                 inst.ops));
         Alcotest.(check int)
-          "field elements" (1 + Array.fold_left (fun n d -> n + d + 1) 0 inst.degrees)
+          "field elements"
+          (1 + Array.fold_left (fun n d -> n + d + 1) 0 inst.degrees)
           r.field_elements );
     ( "run stops at the first rejection",
       `Quick,
@@ -212,14 +231,22 @@ let interaction_tests =
           }
         in
         let r = I.run ~verifier inst in
-        Alcotest.(check bool) "rejected at round 2" true (r.outcome = I.Rejected_round 2);
+        Alcotest.(check bool)
+          "rejected at round 2" true
+          (r.outcome = I.Rejected_round 2);
         Alcotest.(check int) "check_round calls" 3 !calls;
         let r =
           I.run
-            ~verifier:{ (recording_verifier (ref [])) with check_initial = (fun _ -> false) }
+            ~verifier:
+              {
+                (recording_verifier (ref [])) with
+                check_initial = (fun _ -> false);
+              }
             inst
         in
-        Alcotest.(check bool) "rejected initially" true (r.outcome = I.Rejected_initial) );
+        Alcotest.(check bool)
+          "rejected initially" true
+          (r.outcome = I.Rejected_initial) );
   ]
 
 let () =

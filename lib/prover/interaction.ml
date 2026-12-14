@@ -86,9 +86,7 @@ module Make (F : Prime.Field) = struct
           then result (Rejected_round i) (i + 1)
           else
             let c = F.random () in
-            go (i + 1)
-              (Protocol.Var_map.add var c assignment)
-              (Pf.eval g c)
+            go (i + 1) (Protocol.Var_map.add var c assignment) (Pf.eval g c)
       in
       go 0 Protocol.Var_map.empty claim0
 end
